@@ -26,6 +26,11 @@
       "id": "latest",
       "on": true,
       "count": 8
+    },
+    {
+      "id": "featured",
+      "on": true,
+      "series": "tawheed-sama-1448"
     }
   ]
 }
