@@ -97,8 +97,8 @@ function home() {
       <h2 id="ft-h"><a href="${href.series(s.id)}">${esc(s.title)}</a></h2>
       ${s.description ? `<p class="feat-d">${esc(s.description)}</p>` : ""}
       <p class="feat-m">${t("count.lessons", { n: fmtNum(s.count) })}${hours(s.seconds) ? " · " + hours(s.seconds) : ""}${span ? " · " + esc(span) : ""}</p>
-      <div class="list">${ls.map((l, i) => row(l, { noSection: true, i })).join("")}</div>
-      <p class="feat-go"><a class="btn" href="${href.lesson(a.id)}">${ic("play", 16)} ${t("feat.start")}</a> <a class="btn ghost" href="${href.series(s.id)}">${t("feat.open")} ${ic("chevron-left", 16)}</a></p></section>`;
+      <p class="feat-go"><a class="btn" href="${href.lesson(a.id)}">${ic("play", 16)} ${t("feat.start")}</a> <a class="btn ghost" href="${href.series(s.id)}">${t("feat.open")} ${ic("chevron-left", 16)}</a></p>
+      <details class="feat-more"><summary>${t("feat.show", { n: fmtNum(ls.length) })}</summary><div class="list">${ls.slice(0, 8).map((l, i) => row(l, { noSection: true, i })).join("")}</div>${ls.length > 8 ? `<p class="feat-all"><a href="${href.series(s.id)}">${t("feat.all", { n: fmtNum(ls.length) })} ${ic("chevron-left", 15)}</a></p>` : ""}</details></section>`;
   };
   const artCard = () => {
     const a = cfg.article.article && articleById[cfg.article.article]; if (!a) return "";
