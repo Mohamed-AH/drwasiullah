@@ -48,5 +48,17 @@ check("keepTitle: rows show the topic, not «المجلس N»; other series keep
 check("lesson page of a keepTitle series: number and topic in the title", resolve("/lesson/aaaaaaaaaa1/").title.includes("المجلس ١") && resolve("/lesson/aaaaaaaaaa1/").title.includes("باب فضل التوحيد"), resolve("/lesson/aaaaaaaaaa1/").title);
 check("related: shown on both series pages, absent elsewhere", sa.includes('class="related"') && sa.includes('href="/series/t-b/"') && sb.includes('class="related"') && sb.includes('href="/series/t-a/"') && !resolve("/series/" + sid + "/").html.includes('class="related"'));
 check("pin: the pinned series is the first card of its section page", sec.indexOf('href="/series/t-a/"') > 0 && sec.indexOf('class="card scard" href="/series/t-a/"') < sec.indexOf('class="card scard" href="/series/t-b/"') && sec.indexOf('class="card scard"') === sec.indexOf('class="card scard" href="/series/t-a/"'));
+/* the featured series is a teaser: lessons sit in a collapsed <details>, capped at 8 with a link to the series page */
+{
+  const sid2 = state.DB.series.find(x => x.count > 8).id;
+  init(cat, lib, null, null, null, { blocks: [{ id: "featured", on: true, series: sid2 }] });
+  const f2 = resolve("/").html, box = f2.slice(f2.indexOf('class="feat"'), f2.indexOf("</section>", f2.indexOf('class="feat"')));
+  check("featured: buttons before a collapsed details with the toggle; the list is inside it, not open by default", /class="feat-go"[\s\S]*<details class="feat-more"><summary>عرض الدروس \(/.test(box) && !/<details[^>]*\sopen/.test(box) && box.indexOf('class="feat-go"') < box.indexOf('<details') && box.indexOf('<details') < box.indexOf('class="list"'), box.slice(0, 300));
+  check("featured: at most 8 rows, then a link to all lessons of the series", (box.match(/<a class="row/g) || []).length === 8 && box.includes('class="feat-all"') && box.includes("كل الدروس ("), (box.match(/<a class="row/g) || []).length);
+  const small = state.DB.series.find(x => x.count > 1 && x.count <= 8);
+  init(cat, lib, null, null, null, { blocks: [{ id: "featured", on: true, series: small.id }] });
+  const f3 = resolve("/").html, b3 = f3.slice(f3.indexOf('class="feat"'), f3.indexOf("</section>", f3.indexOf('class="feat"')));
+  check("featured: a short series shows all its rows and no «all» link", (b3.match(/<a class="row/g) || []).length === small.count && !b3.includes('class="feat-all"'), small.count);
+}
 console.log(bad ? `${bad} FAILED` : "all home layout unit checks passed");
 process.exit(bad ? 1 : 0);
