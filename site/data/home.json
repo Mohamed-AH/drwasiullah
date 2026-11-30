@@ -5,6 +5,16 @@
       "on": true
     },
     {
+      "id": "article",
+      "on": true,
+      "article": ""
+    },
+    {
+      "id": "featured",
+      "on": true,
+      "series": "tawheed-sama-1448"
+    },
+    {
       "id": "schedule",
       "on": true
     },
@@ -26,11 +36,6 @@
       "id": "latest",
       "on": true,
       "count": 8
-    },
-    {
-      "id": "featured",
-      "on": true,
-      "series": "tawheed-sama-1448"
     }
   ]
 }
