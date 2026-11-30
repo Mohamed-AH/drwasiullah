@@ -127,7 +127,8 @@ export const AR = {
   "drawer.yt": "قناة يوتيوب", "drawer.site": "موقع الشيخ",
   "skip": "تخطَّ إلى المحتوى",
   "foot.official": p => `<strong>${p.name} ${B.dua}</strong>، ${p.role}.`,
-  "foot.sources": p => `الدروس المرئية على <a href="${p.yt}" target="_blank" rel="noopener">قناة واحة السنة</a> في يوتيوب، والمواد الصوتية والكتب مأخوذة من <a href="${p.wp}" target="_blank" rel="noopener">مدونة الشيخ</a>، ويحفظ هذا الموقع نسخًا من الصوتيات والكتب لتسهيل الوصول إليها.`,
+  "foot.sources": p => `الدروس المرئية على قناة واحة السنة في يوتيوب، والمواد الصوتية والكتب مأخوذة من <a href="${p.wp}" target="_blank" rel="noopener">مدونة الشيخ</a>، ويحفظ هذا الموقع نسخًا من الصوتيات والكتب لتسهيل الوصول إليها.`,
+  "foot.browse": "الأقسام", "foot.site": "الموقع", "foot.channels": "القنوات والبث", "foot.live": "البث المباشر", "foot.liveOn": "على ميكسلر", "foot.yt": "قناة واحة السنة", "foot.ytOn": "على يوتيوب", "foot.navSections": "روابط الأقسام أسفل الصفحة", "foot.navSite": "روابط الموقع أسفل الصفحة",
   "foot.updated": p => `آخر تحديث للفهرس: ${p.date}`,
 
   /* browser app */

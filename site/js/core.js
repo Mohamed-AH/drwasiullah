@@ -14,6 +14,7 @@ export const FULL_NAME = AR["brand.fullName"];
 export const ROLE = AR["brand.role"];
 export const OFFICIAL_NAME = `${OFFICIAL_PRE} ${FULL_NAME}`;
 export const YT_CHANNEL = "https://www.youtube.com/@wahatsunnah12";
+export const MIXLR = "https://wahatualsunnah.mixlr.com/";   // the live-stream page (shown in the footer; the schedule page has its own live button)
 export const WP_SITE = "https://wasiullahabbas.wordpress.com/";
 
 /* ───────── Site structure ─────────  Every series belongs to one section (series.sec). Books are their own collection. */

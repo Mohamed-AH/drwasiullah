@@ -1,7 +1,7 @@
 /* Pure page renderers: every page is a function returning { html, title, description, path, jsonld, ... }.
    Used by scripts/build.mjs (pre-rendering to real static HTML) and by js/app.js (client-side navigation). */
 import {
-  SITE, NAME, NAME_FULL, OFFICIAL_PRE, FULL_NAME, ROLE, OFFICIAL_NAME, YT_CHANNEL, WP_SITE, SECTIONS, SPINE, SPINE_PALETTE, SPINE_H, PAGE, MAXQ,
+  SITE, NAME, NAME_FULL, OFFICIAL_PRE, FULL_NAME, ROLE, OFFICIAL_NAME, YT_CHANNEL, MIXLR, WP_SITE, SECTIONS, SPINE, SPINE_PALETTE, SPINE_H, PAGE, MAXQ,
   state, WEEKDAYS, byId, seriesById, secById, ic, brandIc, esc, fmtNum, fmtYear, ldate, dur, isoDur, hours, dg, cleanQuery, oneOf, safeUrl, safeYt, safeLang, safeDecode, jsonLd,
   kindIcon, useLabel, label, mainTitle, fullTitle, secOfSeries, secOfLesson, seriesOrder, articleById, parseBody, lang, isUrdu, thumb, STAR, match, sectionCount, visible, isFlat, seriesIn, href, fmtDate,
   t, getLang, setLang, langPrefix, splitLang, LANGS, LANG_META, sectionName, bookTitle, groupName, phrase, markArabicDoc,
@@ -452,10 +452,24 @@ export function chromeBottom(nav) {
   return `<nav class="bottom" id="bottom" aria-label="${t("nav.quick")}">${items.map(x => `<a class="bn${x.mid ? " mid" : ""}" href="${x.h}" data-nav="${x.id}"${nav === x.id ? ' aria-current="page"' : ""}><span class="bn-i">${ic(x.i, x.mid ? 25 : 22)}</span><span>${x.t}</span></a>`).join("")}
     <a class="bn" href="#" role="button" data-nav="more" id="bn-more"><span class="bn-i">${ic("menu", 22)}</span><span>${t("nav.more")}</span></a></nav>`;
 }
-export const footer = (path = "/") => `<footer class="foot"><div class="wrap">
-  <p class="foot-official">${t("foot.official", { name: esc(officialName()), role: esc(t("brand.role")) })}${[state.bio && `<a href="${href.about()}">${t("home.about")}</a>`, state.schedule && `<a href="${href.schedule()}">${t("sched.crumb")}</a>`, state.articles.length && `<a href="${href.articles()}">${t("art.title")}</a>`, `<a href="${href.news()}">${t("news.title")}</a>`].filter(Boolean).map(x => " " + x).join(" ·")}</p>
-  <p>${t("foot.sources", { yt: YT_CHANNEL, wp: WP_SITE })}</p>
-  <p>${t("foot.updated", { date: fmtDate(state.DB.updated) })}</p>${switcher(path, "in-foot")}</div></footer>`;
+const footLink = (h, icon, label) => `<li><a href="${h}"><span class="fi">${ic(icon, 16)}</span><span>${esc(label)}</span></a></li>`;
+export const footer = (path = "/") => {
+  const secs = visible().map(s => footLink(href.section(s), s.icon, s.id === "urdu-qa" ? t("sec.urdu-qa.nav") : s.title)).join("");
+  const site = [state.bio && footLink(href.about(), "book-marked", t("home.about")), state.schedule && footLink(href.schedule(), "calendar-days", t("sched.crumb")), state.articles.length && footLink(href.articles(), "file-text", t("art.title")),
+    footLink(href.news(), "megaphone", t("news.title")), footLink(href.search(), "search", t("nav.search"))].filter(Boolean).join("");
+  return `<footer class="foot"><div class="wrap">
+  <div class="orn" aria-hidden="true">${STAR}</div>
+  <div class="foot-grid">
+    <nav class="foot-col" aria-label="${t("foot.navSections")}"><h2 class="foot-h">${t("foot.browse")}</h2><ul class="foot-list">${secs}</ul></nav>
+    <nav class="foot-col" aria-label="${t("foot.navSite")}"><h2 class="foot-h">${t("foot.site")}</h2><ul class="foot-list">${site}</ul></nav>
+    <div class="foot-col"><h2 class="foot-h">${t("foot.channels")}</h2>
+      <a class="foot-chan fc-mixlr" href="${MIXLR}" target="_blank" rel="noopener noreferrer"><span class="sh">${ic("radio", 22)}</span><span class="fc-t"><strong>${t("foot.live")}</strong><small>${t("foot.liveOn")}</small></span></a>
+      <a class="foot-chan fc-yt" href="${YT_CHANNEL}" target="_blank" rel="noopener noreferrer"><span class="sh">${brandIc("youtube", 22)}</span><span class="fc-t"><strong>${t("foot.yt")}</strong><small>${t("foot.ytOn")}</small></span></a>
+      <p class="foot-note">${t("foot.sources", { wp: WP_SITE })}</p></div>
+  </div>
+  <div class="foot-base"><p class="foot-official">${t("foot.official", { name: esc(officialName()), role: esc(t("brand.role")) })}</p>
+    <p class="foot-upd">${ic("clock", 14)} ${t("foot.updated", { date: fmtDate(state.DB.updated) })}</p>${switcher(path, "in-foot")}</div></div></footer>`;
+};
 
 /* hreflang alternates of a page: the same page in every indexed language (+ x-default = Arabic). None while only Arabic is live. */
 export const basePath = p => p.lang === "ar" ? p.path : p.path.slice(langPrefix(p.lang).length) || "/";
