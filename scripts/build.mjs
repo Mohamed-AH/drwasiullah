@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { init, applyMedia, applyOverrides, applyOrder, mergeLibraries, state, SITE, byId, seriesById, SECTIONS, secById, isFlat, href, LANGS, LANG_META, setLang, registerDict, registerGlossary, setBio, langPrefix, t } from "../site/js/core.js";
 import { AR } from "../site/js/i18n.js";
-import { resolve, notFoundPage, chromeTop, chromeBottom, footer, headHtml, alternates } from "../site/js/views.js";
+import { resolve, notFoundPage, chromeTop, chromeBottom, footer, headHtml, alternates, chromeTopEn, footerEn, articleEnIds } from "../site/js/views.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "site"), OUT = path.resolve(process.env.DIST || path.join(ROOT, "dist"));
@@ -47,8 +47,10 @@ fs.rmSync(OUT, { recursive: true, force: true });   // every build starts from a
 /* Assets of languages that are NOT enabled never reach dist/ (a draft translation must not be downloadable just because its file sits in site/):
    dictionaries site/i18n/<l>.js, translated bios data/bio.<l>.json, lang-<l>.css and the language's fonts. lang-ui.css / lang-init.js only exist once they are used. */
 const LANG_FONTS = { en: /^fonts\/(cardo|cormorant-garamond)-/, ur: /^fonts\/noto-nastaliq-urdu-/ };
+const hasEn = state.articles.some(a => a.translations && a.translations.en);   // the English reading page of an article needs its own css, script and Latin fonts: Arabic-only builds ship none of it (js/art_en.js is a module of views.js and always ships)
 const unused = rel => {
   let m;
+  if (!hasEn && (rel === "art-en.css" || rel === "js/art-en.js" || /^fonts\/noto-serif-latin-/.test(rel))) return true;
   if (rel === "i18n") return enabled.length < 2;                    // the folder itself: an Arabic-only build has none
   if ((m = /^i18n\/([a-z]{2})\.js$/.exec(rel))) return !enabled.includes(m[1]);
   if ((m = /^data\/bio\.([a-z]{2})\.json$/.exec(rel))) return !enabled.includes(m[1]);
@@ -78,9 +80,9 @@ const MEDIA = readJSON("data/media.json", true);
 write("data/library.json", JSON.stringify(applyMedia(LIB, MEDIA)));   // the one library file browsers load: all sources merged, mirrored links applied
 write("catalogue.json", JSON.stringify(CAT));
 if (state.articles.length) {   // every article has a share picture: a generated one (scripts/make_article_og.mjs, run by Publish) or the site's default
-  for (const a of state.articles) { const f = path.join(OUT, "og", "article", a.id + ".png"); if (!fs.existsSync(f)) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.copyFileSync(path.join(SRC, "og", "default.png"), f); } }
+  for (const a of state.articles) for (const n of a.translations && a.translations.en ? [a.id, a.id + "-en"] : [a.id]) { const f = path.join(OUT, "og", "article", n + ".png"); if (!fs.existsSync(f)) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.copyFileSync(path.join(SRC, "og", "default.png"), f); } }
 }
-if (state.articles.length) write("data/articles.json", JSON.stringify({ articles: state.articles }));   // the browser loads it only when the build links /articles/                           // the one catalogue file browsers load: the editors' patches applied
+if (state.articles.length) write("data/articles.json", JSON.stringify({ articles: state.articles.map(a => a.translations ? { ...a, translations: { en: { title: a.translations.en.title, body: "-" } } } : a) }));   // the browser only needs to know that a translation exists (its page is a separate, script-free page)   // the browser loads it only when the build links /articles/                           // the one catalogue file browsers load: the editors' patches applied
 
 /* routes */
 const routes = ["/", "/library/", "/search/"];
@@ -108,6 +110,16 @@ for (const L of enabled) {
   }
 }
 setLang("ar"); setBio(BIO_AR);
+/* English reading pages of articles that the team translated: /en/article/<id>/ (slim English chrome, no app.js, own css + Latin font) */
+const EN_FONTS = ["noto-serif-latin-400-normal", "noto-serif-latin-700-normal"].map(f => `<link rel="preload" href="/fonts/${f}.woff2" as="font" type="font/woff2" crossorigin>`).join("\n");
+for (const id of articleEnIds()) {
+  const r = `/en/article/${id}/`, p = resolve(r);
+  if (p.status !== 200 || p.lang !== "en") { console.error("!! English article did not resolve:", r); bad++; continue; }
+  const a = state.articles.find(x => x.id === id);
+  write(r.replace(/^\//, "") + "index.html", fill(shell, { LANG: "en", DIR: "ltr", HTMLATTR: "", LANGINIT: "", FONTS: EN_FONTS, LANGHEAD: `\n<link rel="stylesheet" href="/art-en.css">`, SKIP: "Skip to content", HEAD: headHtml(p), TOP: chromeTopEn(a), MAIN: p.html, FOOT: footerEn(), BOTTOM: "", ROUTE: r }).replace('<script type="module" src="/js/app.js"></script>', '<script type="module" src="/js/art-en.js"></script>'));
+  total++; indexable.push({ path: r, alts: alternates(p) });
+}
+setLang("ar");
 write("404.html", render(notFoundPage()));
 if (enabled.includes("xx")) write("i18n/xx.js", PSEUDO);
 

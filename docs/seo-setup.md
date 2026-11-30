@@ -48,4 +48,5 @@ Do this every time the team sends an item that people are searching for. About 2
 3. **Google**: Search Console → **URL inspection** → paste the article URL → *Request indexing* (once per page; a repeat does not speed it up). Also inspect `https://drwasiullah.com/articles/` and `/`.
 4. **Check the preview** by pasting the link into WhatsApp/Telegram (or https://www.opengraph.xyz): the card must show the share picture and the title.
 5. **Post the link** from every official channel the team runs (Telegram, WhatsApp channel, X, Facebook, YouTube community post). Links from the Sheikh's own channels are the strongest signal.
-6. **Watch**: Search Console → Performance → Pages (filter on the article URL) and Cloudflare Web Analytics for visits and referrers.
+6. **English translation** (when the team sends one): add it in the portal's «الترجمة الإنجليزية» box, tick the team's approval, Publish. Then in Search Console inspect `https://drwasiullah.com/en/article/<id>/` → *Request indexing*, and paste the English link in WhatsApp/Telegram to check the English preview. The two pages are linked with hreflang (ar / en / x-default); post the English link in English posts and the Arabic link in Arabic posts.
+7. **Watch**: Search Console → Performance → Pages (filter on the article URL) and Cloudflare Web Analytics for visits and referrers.

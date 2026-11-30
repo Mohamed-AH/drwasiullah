@@ -8,6 +8,7 @@ const check = (n, c, x = "") => { if (!c) bad++; console.log(`${c ? "ok  " : "FA
 const d = fs.mkdtempSync(path.join(os.tmpdir(), "ogc-")); fs.mkdirSync(path.join(d, "data"), { recursive: true }); fs.cpSync("site/fonts", path.join(d, "fonts"), { recursive: true });
 const write = list => fs.writeFileSync(path.join(d, "data", "articles.json"), JSON.stringify({ articles: list }));
 const run = () => execFileSync("node", ["scripts/make_article_og.mjs", "--site", d], { encoding: "utf8" });
+const EN1 = { id: "og-one", title: "Fatwa of the Shaykh — a long English title to test that the font size shrinks so that everything fits inside the frame", kind: "fatwa", translations: { en: { title: "Fatwa of the Shaykh ﷺ on a matter", body: "b" } } };
 const A = { id: "og-one", title: "فتوى فضيلة الشيخ في مسألة طويلة العنوان جدًا لاختبار تصغير الخط تلقائيًا حتى يتسع العنوان كله داخل الإطار دون أن يخرج منه", kind: "fatwa" }, B = { id: "og-two", title: "مقال قصير", kind: "article" };
 write([A, B]);
 let out = run();
@@ -20,5 +21,9 @@ check("a changed title redraws only that picture", out.includes("drew og-two") &
 write([A]); run();
 check("an unpublished article loses its picture; the other stays", !fs.existsSync(png("og-two")) && fs.existsSync(png("og-one")) && !JSON.parse(fs.readFileSync(path.join(d, "og", "article", "manifest.json"), "utf8"))["og-two"]);
 check("no articles.json: nothing to do, no error", (fs.rmSync(path.join(d, "data", "articles.json")), run().includes("nothing to draw")));
+write([{ ...A, translations: { en: { title: "Fatwa of the Shaykh on a matter", body: "b" } } }, B]); out = run();
+check("an article with an English translation also gets <id>-en.png (1200x630); the others do not", out.includes("drew og-one-en") && !out.includes("drew og-one\n") && size(png("og-one-en")) === "1200x630" && !fs.existsSync(png("og-two-en")), out);
+write([A, B]); run();
+check("when the translation is no longer published its English picture is removed", !fs.existsSync(png("og-one-en")));
 console.log(bad ? `${bad} FAILED` : "all share-picture checks passed");
 process.exit(bad ? 1 : 0);

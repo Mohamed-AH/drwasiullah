@@ -156,6 +156,19 @@ function localised(o) {
    Everything is whitelisted and length-capped; the body is plain text with three markers (parseBody). Nothing here is HTML. */
 export const articleById = Object.create(null);
 const ARTICLE_CLIP = (v, n) => String(v ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, n);
+/* translations written by the Sheikh's team: { en: { title, q?, body, source?, desc? } } (only languages in TRANSLATION_LANGS; the page lives at /<lang>/article/<id>/) */
+export const TRANSLATION_LANGS = ["en"];
+function cleanTranslations(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const out = {};
+  for (const l of TRANSLATION_LANGS) {
+    const x = raw[l]; if (!x || typeof x !== "object") continue;
+    const title = ARTICLE_CLIP(x.title, 250).replace(/\n/g, " "), body = ARTICLE_CLIP(x.body, 25000); if (!title || !body) continue;
+    const q = ARTICLE_CLIP(x.q, 2000), source = ARTICLE_CLIP(x.source, 500).replace(/\n/g, " "), desc = ARTICLE_CLIP(x.desc, 250).replace(/\s+/g, " ");
+    out[l] = { title, ...(q ? { q } : {}), body, ...(source ? { source } : {}), ...(desc ? { desc } : {}) };
+  }
+  return Object.keys(out).length ? out : null;
+}
 export function cleanArticles(raw) {
   const given = raw && typeof raw === "object" && Array.isArray(raw.articles) ? raw.articles : [], seen = new Set(), out = [];
   for (const x of given) {
@@ -164,10 +177,11 @@ export function cleanArticles(raw) {
     if (!title || !body) continue;
     seen.add(x.id);
     const hd = /^1[34]\d{2}-(?:[1-9]|1[0-2])-(?:[1-9]|[12]\d|30)$/.test(String(x.hd)) ? String(x.hd) : "";
+    const tr = cleanTranslations(x.translations);
     const desc = ARTICLE_CLIP(x.desc, 200).replace(/\s+/g, " "), phrases = (Array.isArray(x.phrases) ? x.phrases : []).map(p => ARTICLE_CLIP(p, 80).replace(/\s+/g, " ")).filter(Boolean).slice(0, 4);
     const related = [...new Set((Array.isArray(x.related) ? x.related : []).filter(i => typeof i === "string" && seriesById[i]))].slice(0, 4);
     out.push({ id: x.id, title, kind: x.kind === "article" ? "article" : "fatwa", ...(ARTICLE_CLIP(x.q, 1500) ? { q: ARTICLE_CLIP(x.q, 1500) } : {}), body, ...(ARTICLE_CLIP(x.source, 400) ? { source: ARTICLE_CLIP(x.source, 400).replace(/\n/g, " ") } : {}), ...(hd ? { hd } : {}),
-      ...(/^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && !isNaN(new Date(x.date)) ? { date: String(x.date) } : {}), ...(desc ? { desc } : {}), ...(phrases.length ? { phrases } : {}), ...(related.length ? { related } : {}) });
+      ...(/^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && !isNaN(new Date(x.date)) ? { date: String(x.date) } : {}), ...(desc ? { desc } : {}), ...(phrases.length ? { phrases } : {}), ...(related.length ? { related } : {}), ...(tr ? { translations: tr } : {}) });
   }
   return out;
 }
@@ -334,6 +348,7 @@ export const href = {
   home: () => langPrefix() + "/", library: () => langPrefix() + "/library/", books: () => langPrefix() + "/books/", about: () => langPrefix() + "/about/",
   schedule: () => langPrefix() + "/schedule/", news: () => langPrefix() + "/news/", articles: () => langPrefix() + "/articles/",
   article: id => `${langPrefix()}/article/${encodeURIComponent(id)}/`,
+  articleEn: id => `/en/article/${encodeURIComponent(id)}/`,
   series: id => `${langPrefix()}/series/${encodeURIComponent(id)}/`,
   lesson: id => `${langPrefix()}/lesson/${encodeURIComponent(id)}/`,
   search: (qs = "") => langPrefix() + "/search/" + qs,

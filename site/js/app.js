@@ -106,6 +106,7 @@ document.addEventListener("click", e => {
   if ((a.target && a.target !== "_self") || a.hasAttribute("download") || a.origin !== location.origin) return;
   if (a.getAttribute("href") === "#") return;
   if (!a.pathname.endsWith("/")) return;                      // files (.pdf, .json …) and the 404 page: normal navigation
+  if (a.hasAttribute("hreflang") && a.hreflang !== document.documentElement.lang) return;   // a link to the other-language page of the same article (e.g. «Read in English»): a real page load
   if (a.dataset.lang) { try { localStorage.setItem("lang", a.dataset.lang); } catch { /* storage blocked */ } return; }   // the language switcher: a real page load, and the choice is remembered
   if (splitLang(a.pathname).lang !== PAGE_LANG) return;       // a page of another language is a different build: full load
   e.preventDefault();

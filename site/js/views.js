@@ -1,5 +1,6 @@
 /* Pure page renderers: every page is a function returning { html, title, description, path, jsonld, ... }.
    Used by scripts/build.mjs (pre-rendering to real static HTML) and by js/app.js (client-side navigation). */
+import { EN, hijriEn } from "./art_en.js";
 import {
   SITE, NAME, NAME_FULL, OFFICIAL_PRE, FULL_NAME, ROLE, OFFICIAL_NAME, YT_CHANNEL, MIXLR, WP_SITE, SECTIONS, SPINE, SPINE_PALETTE, SPINE_H, PAGE, MAXQ,
   state, WEEKDAYS, byId, seriesById, secById, ic, brandIc, esc, fmtNum, fmtYear, ldate, dur, isoDur, hours, dg, cleanQuery, oneOf, safeUrl, safeYt, safeLang, safeDecode, jsonLd,
@@ -60,7 +61,7 @@ function crumbs(items) {
 }
 const mkPage = o => {
   const p = { status: 200, noindex: false, jsonld: [], image: OG_DEFAULT, ogType: "website", nav: "", wire: { t: "none" }, lang: getLang(), ...o };
-  if (!LANGS.indexed.includes(p.lang)) p.noindex = true;      // a language that is not live yet (soft launch) is never indexed
+  if (!p.indexable && !LANGS.indexed.includes(p.lang)) p.noindex = true;      // a language that is not live yet (soft launch) is never indexed
   if (p.lang !== "ar") p.html = markArabicDoc(p.html);        // Arabic text left inside a page of another language gets lang="ar" dir="rtl"
   return p;
 };
@@ -114,7 +115,7 @@ function home() {
     const a = cfg.article.article && articleById[cfg.article.article]; if (!a) return "";
     return `<section class="feat feat-art" aria-labelledby="fa-h"><p class="feat-k">${ic("file-text", 15)} ${hd("article", t("home.articleName"))}</p>
       <h2 id="fa-h"><a href="${href.article(a.id)}">${esc(a.title)}</a></h2>
-      <p class="feat-d">${esc(excerpt(a))}</p>${a.hd ? `<p class="feat-m">${esc(artKind(a))} · ${ldate(a)}</p>` : ""}
+      <p class="feat-d">${esc(excerpt(a))}</p>${a.hd ? `<p class="feat-m">${esc(artKind(a))} · ${ldate(a)}${enOf(a) ? ` · <span lang="en">${EN.tagEnglish}</span>` : ""}</p>` : ""}
       <p class="feat-go"><a class="btn" href="${href.article(a.id)}">${ic("book-open", 16)} ${t(a.kind === "article" ? "art.readArticle" : "art.readFatwa")}</a> <a class="btn ghost" href="${href.articles()}">${t("art.all")} ${ic("chevron-left", 16)}</a></p></section>`;
   };
   const block = {
@@ -343,15 +344,18 @@ const artKind = a => t(a.kind === "article" ? "art.article" : "art.fatwa");
 const excerpt = (a, n = 230) => { const x = (a.q || parseBody(a.body).filter(b => b.t === "p").map(b => b.text).join(" ")).replace(/\s+/g, " "); return x.length > n ? x.slice(0, n).replace(/\s+\S*$/, "") + "…" : x; };
 const artBlocks = text => parseBody(text).map(b => b.t === "quote" ? `<blockquote class="art-quote">${b.lines.map(l => `<p>${esc(l)}</p>`).join("")}</blockquote>` : b.t === "src" ? `<p class="art-srcline">${esc(b.text)}</p>` : b.t === "h" ? `<h3>${esc(b.text)}</h3>` : `<p>${esc(b.text)}</p>`).join("");
 const netName = n => ({ whatsapp: t("art.net.whatsapp"), telegram: t("art.net.telegram"), x: t("art.net.x"), facebook: t("art.net.facebook") })[n];
-const shareLinks = a => {
-  const url = SITE + href.article(a.id), text = `${a.title}\n${excerpt(a, 140)}`, e = encodeURIComponent;
-  return [["whatsapp", `https://wa.me/?text=${e(text + "\n" + url)}`], ["telegram", `https://t.me/share/url?url=${e(url)}&text=${e(text)}`], ["x", `https://twitter.com/intent/tweet?text=${e(a.title)}&url=${e(url)}`], ["facebook", `https://www.facebook.com/sharer/sharer.php?u=${e(url)}`]];
+const shareLinksFor = (title, blurb, url) => {
+  const text = `${title}\n${blurb}`, e = encodeURIComponent;
+  return [["whatsapp", `https://wa.me/?text=${e(text + "\n" + url)}`], ["telegram", `https://t.me/share/url?url=${e(url)}&text=${e(text)}`], ["x", `https://twitter.com/intent/tweet?text=${e(title)}&url=${e(url)}`], ["facebook", `https://www.facebook.com/sharer/sharer.php?u=${e(url)}`]];
 };
+const shareLinks = a => shareLinksFor(a.title, excerpt(a, 140), SITE + href.article(a.id));
+const enOf = a => a.translations && a.translations.en;
+const pairAlts = a => enOf(a) ? [{ hreflang: "ar", href: SITE + href.article(a.id) }, { hreflang: "en", href: SITE + href.articleEn(a.id) }, { hreflang: "x-default", href: SITE + href.article(a.id) }] : null;
 function articlePage(id) {
   const a = articleById[id]; if (!a) return null;
   const c = crumbs([{ t: t("art.title"), h: href.articles() }, { t: a.title }]);
   const rel = (a.related || []).map(i => seriesById[i]).filter(Boolean), url = SITE + href.article(a.id);
-  const html = `${c.html}<article class="art"><header class="art-h"><span class="tag gold">${ic("file-text", 13)}${esc(artKind(a))}</span>${a.hd ? `<span class="art-date">${ldate(a)}</span>` : ""}<h1 class="page-h">${esc(a.title)}</h1></header>
+  const html = `${c.html}<article class="art"><header class="art-h"><span class="tag gold">${ic("file-text", 13)}${esc(artKind(a))}</span>${a.hd ? `<span class="art-date">${ldate(a)}</span>` : ""}${enOf(a) ? `<a class="art-lang" href="${href.articleEn(a.id)}" hreflang="en" lang="en">${ic("languages", 15)} ${EN.readEnglish}</a>` : ""}<h1 class="page-h">${esc(a.title)}</h1></header>
     ${a.q ? `<aside class="art-q" aria-labelledby="aq-h"><h2 id="aq-h">${t("art.question")}</h2><p>${esc(a.q)}</p></aside>` : ""}
     <div class="art-body">${a.q ? `<h2>${t("art.answer")}</h2>` : ""}${artBlocks(a.body)}</div>
     ${a.source ? `<p class="art-src"><strong>${t("art.source")}:</strong> ${esc(a.source)}</p>` : ""}
@@ -359,18 +363,46 @@ function articlePage(id) {
       <div class="art-acts"><button type="button" class="btn sm" data-copy>${ic("link", 15)} ${t("art.copy")}</button><button type="button" class="btn sm" data-print>${ic("printer", 15)} ${t("art.print")}</button><span class="muted" id="art-msg" role="status"></span></div></div>
     ${rel.length ? `<section class="art-more" aria-labelledby="am-h"><h2 id="am-h">${t("art.more")}</h2><ul>${rel.map(s => `<li><a href="${href.series(s.id)}">${esc(s.title)}</a>${s.description ? `<span>${esc(clip(s.description, 110))}</span>` : ""}</li>`).join("")}</ul></section>` : ""}</article>`;
   return mkPage({
-    nav: "", path: href.article(a.id), html, wire: { t: "article" }, ogType: "article", image: `${SITE}/og/article/${a.id}.png`,
+    nav: "", path: href.article(a.id), html, wire: { t: "article" }, ogType: "article", image: `${SITE}/og/article/${a.id}.png`, ...(pairAlts(a) ? { alts: pairAlts(a) } : {}),
     title: withSite(a.title), description: clip(a.desc || excerpt(a, 300), 160),
     jsonld: [c.ld, { "@context": "https://schema.org", "@type": "Article", headline: a.title, description: clip(a.desc || excerpt(a, 300), 200), url, mainEntityOfPage: url, inLanguage: getLang(), isAccessibleForFree: true,
       image: `${SITE}/og/article/${a.id}.png`, ...(a.date ? { datePublished: a.date, dateModified: a.date } : {}), ...(a.phrases && a.phrases.length ? { keywords: a.phrases.join(t("art.sep")) } : {}),
+      ...(enOf(a) ? { workTranslation: { "@type": "Article", inLanguage: "en", url: SITE + href.articleEn(a.id), name: enOf(a).title } } : {}),
       author: { "@type": "Person", name: t("brand.fullName"), honorificPrefix: t("ld.honorific"), url: SITE + href.home() }, publisher: { "@type": "Organization", name: officialName(), url: SITE + href.home() } }],
   });
 }
+
+/* the English reading page of an article: /en/article/<id>/ — written by the Sheikh's team, shown with a small fixed English interface (art_en.js) and its own slim header/footer.
+   The rest of the site stays Arabic; this page loads no catalogue and no app.js (js/art-en.js only wires copy / print / share / theme). */
+const salat = h => h.replace(/\uFDFA/g, '<span class="sal" lang="ar">\uFDFA</span>');   // the salawat sign has no Latin-font glyph: it is set in the Arabic font
+function articleEnPage(id) {
+  const a = articleById[id], tr = a && enOf(a); if (!tr) return null;
+  const url = SITE + href.articleEn(a.id), arUrl = SITE + href.article(a.id), rel = (a.related || []).map(i => seriesById[i]).filter(Boolean), blurb = excerpt({ q: tr.q, body: tr.body }, 140), when = hijriEn(a.hd);
+  const html = `<article class="art art-en" lang="en" dir="ltr"><header class="art-h"><span class="tag gold">${ic("file-text", 13)}${a.kind === "article" ? EN.article : EN.fatwa}</span>${when ? `<span class="art-date">${esc(when)}</span>` : ""}<a class="art-lang" href="${href.article(a.id)}" hreflang="ar" lang="ar" aria-label="${EN.arabicAria}">${ic("languages", 15)} ${EN.arabic}</a><h1 class="page-h">${esc(tr.title)}</h1></header>
+    ${tr.q ? `<aside class="art-q" aria-labelledby="aq-h"><h2 id="aq-h">${EN.question}</h2><p>${esc(tr.q)}</p></aside>` : ""}
+    <div class="art-body">${tr.q ? `<h2>${EN.answer}</h2>` : ""}${salat(artBlocks(tr.body))}</div>
+    ${tr.source ? `<p class="art-src"><strong>${EN.source}:</strong> ${esc(tr.source)}</p>` : ""}
+    <div class="art-tools"><div class="art-share" role="group" aria-label="${EN.share}"><span class="art-share-l">${EN.share}</span><button type="button" class="sh sh-native" data-share hidden aria-label="${EN.share}" title="${EN.share}" data-title="${esc(tr.title)}" data-text="${esc(blurb)}">${ic("share-2", 22)}</button>${shareLinksFor(tr.title, blurb, url).map(([n, h]) => `<a class="sh sh-${n}" href="${esc(h)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(EN.shareOn(EN.net[n]))}" title="${esc(EN.net[n])}">${brandIc(n, 22)}</a>`).join("")}</div>
+      <div class="art-acts"><button type="button" class="btn sm" data-copy data-done="${EN.copied}">${ic("link", 15)} ${EN.copy}</button><button type="button" class="btn sm" data-print>${ic("printer", 15)} ${EN.print}</button><span class="muted" id="art-msg" role="status"></span></div></div>
+    ${rel.length ? `<section class="art-more" aria-labelledby="am-h"><h2 id="am-h">${EN.related}</h2><ul>${rel.map(s => `<li><a href="${href.series(s.id)}" lang="ar" dir="rtl">${esc(s.title)}</a></li>`).join("")}</ul></section>` : ""}</article>`;
+  return mkPage({
+    nav: "", path: href.articleEn(a.id), html, lang: "en", indexable: true, ogType: "article", image: `${SITE}/og/article/${a.id}-en.png`, siteName: EN.siteName, alts: pairAlts(a),
+    title: `${tr.title} | ${EN.siteName}`, description: clip(tr.desc || excerpt({ q: tr.q, body: tr.body }, 300), 160),
+    jsonld: [{ "@context": "https://schema.org", "@type": "Article", headline: tr.title, description: clip(tr.desc || excerpt({ q: tr.q, body: tr.body }, 300), 200), url, mainEntityOfPage: url, inLanguage: "en", isAccessibleForFree: true,
+      image: `${SITE}/og/article/${a.id}-en.png`, ...(a.date ? { datePublished: a.date, dateModified: a.date } : {}), translationOfWork: { "@type": "Article", inLanguage: "ar", url: arUrl, name: a.title },
+      author: { "@type": "Person", name: "Shaykh Wasiullah ibn Muhammad Abbas", url: SITE + "/" }, publisher: { "@type": "Organization", name: EN.siteName, url: SITE + "/" } }],
+  });
+}
+export const chromeTopEn = a => `<header class="top top-en"><div class="wrap top-in"><a class="brand" href="/" hreflang="ar"><span class="seal" aria-hidden="true"></span><span><strong>${EN.siteName}</strong></span></a>
+    <div class="top-en-r"><a class="btn sm" href="${href.article(a.id)}" hreflang="ar" lang="ar" aria-label="${EN.arabicAria}">${EN.arabic}</a><button type="button" class="icon-btn" id="theme" aria-label="${EN.theme}">${ic("moon", 20)}</button></div></div></header>`;
+export const footerEn = () => `<footer class="foot foot-en"><div class="wrap"><div class="orn" aria-hidden="true">${STAR}</div><div class="foot-base"><p class="foot-official">${EN.siteName}</p>
+    <p>${EN.footer} <a href="/" hreflang="ar">${EN.footerLink}</a></p></div></div></footer>`;
+export const articleEnIds = () => state.articles.filter(enOf).map(a => a.id);
 function articlesPage() {
   if (!state.articles.length) return null;
   const c = crumbs([{ t: t("art.title") }]);
   const html = `${c.html}<div class="title-page"><span class="tile-ic big">${ic("file-text", 34)}</span><div><h1 class="page-h">${t("art.title")}</h1><p class="lede">${t("art.lede")}</p></div></div>
-    <div class="grid">${state.articles.map(a => `<a class="card scard" href="${href.article(a.id)}"><h2>${esc(a.title)}</h2><p>${esc(excerpt(a, 180))}</p><div class="meta"><span class="tag gold">${esc(artKind(a))}</span>${a.hd ? `<span class="tag plain">${ldate(a)}</span>` : ""}</div></a>`).join("")}</div>`;
+    <div class="grid">${state.articles.map(a => `<a class="card scard" href="${href.article(a.id)}"><h2>${esc(a.title)}</h2><p>${esc(excerpt(a, 180))}</p><div class="meta"><span class="tag gold">${esc(artKind(a))}</span>${a.hd ? `<span class="tag plain">${ldate(a)}</span>` : ""}${enOf(a) ? `<span class="tag plain" lang="en">${EN.tagEnglish}</span>` : ""}</div></a>`).join("")}</div>`;
   return mkPage({ nav: "", path: href.articles(), html, title: withSite(t("art.title")), description: t("art.metaDesc"), jsonld: [c.ld] });
 }
 
@@ -400,6 +432,8 @@ function schedulePage() {
 
 /* path -> page. Unknown or malformed paths give the 404 page. */
 export function resolve(pathname, params = new URLSearchParams()) {
+  const em = /^\/en\/article\/([^/]+)\/?$/.exec(String(pathname));   // the English page of an article (the only English part of the site)
+  if (em) { setLang("ar"); return articleEnPage(safeDecode(em[1]).slice(0, 80)) || notFoundPage(); }
   const sp = splitLang(pathname);                             // "/en/series/x/" -> English page for "/series/x/"; the language is set for everything rendered below
   setLang(sp.lang); pathname = sp.path;
   const raw = String(pathname).split("/").filter(Boolean);
@@ -480,6 +514,7 @@ export const footer = (path = "/") => {
 /* hreflang alternates of a page: the same page in every indexed language (+ x-default = Arabic). None while only Arabic is live. */
 export const basePath = p => p.lang === "ar" ? p.path : p.path.slice(langPrefix(p.lang).length) || "/";
 export function alternates(p) {
+  if (p.alts) return p.alts;                                   // an article that has a translation names its pair itself (hreflang)
   if (p.status !== 200 || LANGS.indexed.length < 2 || !LANGS.indexed.includes(p.lang)) return [];
   const base = basePath(p), at = l => SITE + langPrefix(l) + base;
   return [...LANGS.indexed.map(l => ({ hreflang: l, href: at(l) })), { hreflang: "x-default", href: at("ar") }];
@@ -490,7 +525,7 @@ export function headHtml(p) {
 <meta id="m-desc" name="description" content="${esc(p.description)}">
 <link id="m-canon" rel="canonical" href="${esc(url)}">${alternates(p).map(a => `\n<link rel="alternate" hreflang="${a.hreflang}" href="${esc(a.href)}">`).join("")}
 <meta id="m-robots" name="robots" content="${p.noindex ? "noindex, follow" : "index, follow, max-image-preview:large"}">
-<meta property="og:site_name" content="${esc(officialName())}"><meta property="og:locale" content="${LANG_META[p.lang || "ar"].locale}"><meta id="og-type" property="og:type" content="${p.ogType}">
+<meta property="og:site_name" content="${esc(p.siteName || officialName())}"><meta property="og:locale" content="${LANG_META[p.lang || "ar"].locale}"><meta id="og-type" property="og:type" content="${p.ogType}">
 <meta id="og-title" property="og:title" content="${esc(p.title)}"><meta id="og-desc" property="og:description" content="${esc(p.description)}">
 <meta id="og-url" property="og:url" content="${esc(url)}"><meta id="og-img" property="og:image" content="${esc(p.image)}">
 <meta name="twitter:card" content="summary_large_image"><meta id="tw-title" name="twitter:title" content="${esc(p.title)}"><meta id="tw-desc" name="twitter:description" content="${esc(p.description)}"><meta id="tw-img" name="twitter:image" content="${esc(p.image)}">
