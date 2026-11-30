@@ -1,7 +1,7 @@
 /* Pure page renderers: every page is a function returning { html, title, description, path, jsonld, ... }.
    Used by scripts/build.mjs (pre-rendering to real static HTML) and by js/app.js (client-side navigation). */
 import {
-  SITE, NAME, NAME_FULL, OFFICIAL_PRE, FULL_NAME, ROLE, OFFICIAL_NAME, YT_CHANNEL, WP_SITE, SECTIONS, SPINE, SPINE_PALETTE, SPINE_H, PAGE, MAXQ,
+  SITE, NAME, NAME_FULL, OFFICIAL_PRE, FULL_NAME, ROLE, OFFICIAL_NAME, YT_CHANNEL, MIXLR, WP_SITE, SECTIONS, SPINE, SPINE_PALETTE, SPINE_H, PAGE, MAXQ,
   state, WEEKDAYS, byId, seriesById, secById, ic, brandIc, esc, fmtNum, fmtYear, ldate, dur, isoDur, hours, dg, cleanQuery, oneOf, safeUrl, safeYt, safeLang, safeDecode, jsonLd,
   kindIcon, useLabel, label, mainTitle, fullTitle, secOfSeries, secOfLesson, seriesOrder, articleById, parseBody, lang, isUrdu, thumb, STAR, match, sectionCount, visible, isFlat, seriesIn, href, fmtDate,
   t, getLang, setLang, langPrefix, splitLang, LANGS, LANG_META, sectionName, bookTitle, groupName, phrase, markArabicDoc,
@@ -71,7 +71,10 @@ const nameFull = () => t("brand.nameFull"), officialName = () => t("brand.offici
 const liveBanner = sc => sc.live ? `<a class="live-cta" href="${esc(sc.live.url)}" target="_blank" rel="noopener"><span class="live-ic">${ic("radio", 26)}</span><span class="live-t"><strong>${esc(phrase(sc.live.label))}</strong><small>${esc(phrase(sc.live.sub))}</small></span><span class="live-go">${ic("external-link", 20)}</span></a><p class="live-today" id="live-today" aria-live="polite" hidden></p>` : "";
 const scheduleDays = (sc, h = 3) => {
   const slot = x => `<li data-slot="${esc(x.id)}" data-t="${esc(phrase(x.title))}" data-w="${esc(phrase(x.time))}"><span class="st">${esc(phrase(x.time))}</span><span class="sw">${x.series ? `<a href="${href.series(x.series)}">${esc(phrase(x.title))}</a>` : esc(phrase(x.title))}${x.lang === "ur" ? ` <span class="tag plain">${t("sched.ur")}</span>` : ""}${x.note ? `<small>${esc(phrase(x.note))}</small>` : ""}</span></li>`;
-  return `<ol class="sched-days" aria-label="${t("sched.days")}">${sc.days.map(d => `<li class="sched-day" data-day="${d.i}"><h${h}>${esc(t("weekday.names")[d.i])}</h${h}><ul class="sched-slots">${d.slots.map(slot).join("")}</ul></li>`).join("")}</ol>`;
+  const sig = d => JSON.stringify(d.slots.map(x => [x.id, x.time, x.title, x.series || "", x.lang || "", x.note || ""])), groups = [];   // days with exactly the same slots share one card (a cancelled day is marked on its own chip in the browser)
+  for (const d of sc.days) { const g = groups.find(x => sig(x[0]) === sig(d)); g ? g.push(d) : groups.push([d]); }
+  const names = t("weekday.names");
+  return `<ol class="sched-days" aria-label="${t("sched.days")}">${groups.map(g => `<li class="sched-day${g.length > 1 ? " sched-multi" : ""}" data-days="${g.map(d => d.i).join(" ")}"><h${h}>${g.length > 1 ? g.map(d => `<span class="dchip" data-d="${d.i}">${esc(names[d.i])}</span>`).join('<span class="dsep" aria-hidden="true"> · </span>') : esc(names[g[0].i])}</h${h}><ul class="sched-slots">${g[0].slots.map(slot).join("")}</ul></li>`).join("")}</ol>`;
 };
 
 /* ───────── Pages ───────── */
@@ -80,7 +83,14 @@ function home() {
   const bio = state.bio;
   const hd = (id, dflt) => esc(cfg[id].title || dflt);                         // an optional custom heading from the portal (plain text)
   const top = (cfg.shelf.series.length ? cfg.shelf.series.map(i => seriesById[i]) : DB.series.filter(s => !s.nohome).sort((a, b) => b.count - a.count)).slice(0, cfg.shelf.count);   // automatic shelf: series flagged nohome (the Urdu channel's, reached through their own sections) are left out; they can still be hand-picked in the portal
-  const latest = DB.lessons.filter(l => l.date && !seriesById[l.series].nohome).slice(0, cfg.latest.count);
+  const latest = (() => {   // newest first, but never a wall of one series: the featured series (it has its own card) is skipped and each series shows at most two
+    const skip = cfg.featured.on && cfg.featured.series ? cfg.featured.series : "", seen = {}, out = [];
+    for (const l of DB.lessons) {
+      if (!l.date || seriesById[l.series].nohome || l.series === skip || (seen[l.series] = (seen[l.series] || 0) + 1) > 2) continue;
+      out.push(l); if (out.length >= cfg.latest.count) break;
+    }
+    return out;
+  })();
   const hero = `
     <section class="hero"><p class="bism"${getLang() === "ar" ? "" : ' lang="ar"'}>${t("hero.bism")}</p>
       <h1><span class="h1-pre">${t("brand.officialPre")}</span><span class="nm"><em>${t("hero.nm1")}</em></span> <span class="nm">${t("hero.nm2")}</span> <span class="nm">${t("hero.nm3")}</span><span class="dua">${t("hero.duaLead")}${t("brand.dua")}</span></h1>
@@ -347,7 +357,6 @@ function articlePage(id) {
     ${a.source ? `<p class="art-src"><strong>${t("art.source")}:</strong> ${esc(a.source)}</p>` : ""}
     <div class="art-tools"><div class="art-share" role="group" aria-label="${t("art.aria")}"><span class="art-share-l">${t("art.shareLabel")}</span><button type="button" class="sh sh-native" data-share hidden aria-label="${t("art.share")}" title="${t("art.share")}" data-title="${esc(a.title)}" data-text="${esc(excerpt(a, 140))}">${ic("share-2", 22)}</button>${shareLinks(a).map(([n, h]) => `<a class="sh sh-${n}" href="${esc(h)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t("art.shareOn", { to: netName(n) }))}" title="${esc(netName(n))}">${brandIc(n, 22)}</a>`).join("")}</div>
       <div class="art-acts"><button type="button" class="btn sm" data-copy>${ic("link", 15)} ${t("art.copy")}</button><button type="button" class="btn sm" data-print>${ic("printer", 15)} ${t("art.print")}</button><span class="muted" id="art-msg" role="status"></span></div></div>
-    ${a.phrases && a.phrases.length ? `<p class="art-also">${t("art.also")} ${a.phrases.map(p => t("art.phrase", { t: esc(p) })).join(t("art.sep"))}</p>` : ""}
     ${rel.length ? `<section class="art-more" aria-labelledby="am-h"><h2 id="am-h">${t("art.more")}</h2><ul>${rel.map(s => `<li><a href="${href.series(s.id)}">${esc(s.title)}</a>${s.description ? `<span>${esc(clip(s.description, 110))}</span>` : ""}</li>`).join("")}</ul></section>` : ""}</article>`;
   return mkPage({
     nav: "", path: href.article(a.id), html, wire: { t: "article" }, ogType: "article", image: `${SITE}/og/article/${a.id}.png`,
@@ -452,10 +461,21 @@ export function chromeBottom(nav) {
   return `<nav class="bottom" id="bottom" aria-label="${t("nav.quick")}">${items.map(x => `<a class="bn${x.mid ? " mid" : ""}" href="${x.h}" data-nav="${x.id}"${nav === x.id ? ' aria-current="page"' : ""}><span class="bn-i">${ic(x.i, x.mid ? 25 : 22)}</span><span>${x.t}</span></a>`).join("")}
     <a class="bn" href="#" role="button" data-nav="more" id="bn-more"><span class="bn-i">${ic("menu", 22)}</span><span>${t("nav.more")}</span></a></nav>`;
 }
-export const footer = (path = "/") => `<footer class="foot"><div class="wrap">
-  <p class="foot-official">${t("foot.official", { name: esc(officialName()), role: esc(t("brand.role")) })}${[state.bio && `<a href="${href.about()}">${t("home.about")}</a>`, state.schedule && `<a href="${href.schedule()}">${t("sched.crumb")}</a>`, state.articles.length && `<a href="${href.articles()}">${t("art.title")}</a>`, `<a href="${href.news()}">${t("news.title")}</a>`].filter(Boolean).map(x => " " + x).join(" ·")}</p>
-  <p>${t("foot.sources", { yt: YT_CHANNEL, wp: WP_SITE })}</p>
-  <p>${t("foot.updated", { date: fmtDate(state.DB.updated) })}</p>${switcher(path, "in-foot")}</div></footer>`;
+const footLink = (h, icon, label) => `<li><a href="${h}"><span class="fi">${ic(icon, 16)}</span><span>${esc(label)}</span></a></li>`;
+export const footer = (path = "/") => {
+  const site = [state.articles.length && footLink(href.articles(), "file-text", t("art.title")), footLink(href.news(), "megaphone", t("news.title")), footLink(href.search(), "search", t("nav.search"))].filter(Boolean).join("");   // the sections, the bio and the schedule are in the header: not repeated here
+  return `<footer class="foot"><div class="wrap">
+  <div class="orn" aria-hidden="true">${STAR}</div>
+  <div class="foot-grid">
+    <nav class="foot-col" aria-label="${t("foot.navSite")}"><h2 class="foot-h">${t("foot.site")}</h2><ul class="foot-list">${site}</ul></nav>
+    <div class="foot-col"><h2 class="foot-h">${t("foot.channels")}</h2>
+      <a class="foot-chan fc-mixlr" href="${MIXLR}" target="_blank" rel="noopener noreferrer"><span class="sh">${ic("radio", 22)}</span><span class="fc-t"><strong>${t("foot.live")}</strong><small>${t("foot.liveOn")}</small></span></a>
+      <a class="foot-chan fc-yt" href="${YT_CHANNEL}" target="_blank" rel="noopener noreferrer"><span class="sh">${ic("youtube", 22)}</span><span class="fc-t"><strong>${t("foot.yt")}</strong><small>${t("foot.ytOn")}</small></span></a>
+      <a class="foot-chan fc-blog" href="${WP_SITE}" target="_blank" rel="noopener noreferrer"><span class="sh">${ic("notebook-pen", 22)}</span><span class="fc-t"><strong>${t("foot.blog")}</strong><small>${t("foot.blogOn")}</small></span></a></div>
+  </div>
+  <div class="foot-base"><p class="foot-official">${t("foot.official", { name: esc(officialName()), role: esc(t("brand.role")) })}</p>
+    <p class="foot-upd">${ic("clock", 14)} ${t("foot.updated", { date: fmtDate(state.DB.updated) })}</p>${switcher(path, "in-foot")}</div></div></footer>`;
+};
 
 /* hreflang alternates of a page: the same page in every indexed language (+ x-default = Arabic). None while only Arabic is live. */
 export const basePath = p => p.lang === "ar" ? p.path : p.path.slice(langPrefix(p.lang).length) || "/";

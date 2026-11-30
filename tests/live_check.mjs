@@ -85,8 +85,8 @@ check("/news/ is not offered to search engines (noindex)", /noindex/.test(await 
 /* schedule notice badge */
 await p.goto(BASE + "/schedule/");
 await p.waitForSelector(".notice-badge", { timeout: 8000 }).catch(() => {});
-const badges = await p.$$eval(".notice-badge", l => l.map(x => ({ t: x.textContent, off: x.closest("li").classList.contains("slot-off"), day: x.closest(".sched-day").dataset.day, slot: x.closest("li").dataset.slot })));
-check("schedule: exactly one badge, on the right slot and weekday, with the note", badges.length === 1 && badges[0].slot === slotId && badges[0].day === String(wd) && /ملغى/.test(badges[0].t) && /لعذر طارئ/.test(badges[0].t) && badges[0].off, badges);
+const badges = await p.$$eval(".notice-badge", l => l.map(x => ({ t: x.textContent, off: x.closest("li").classList.contains("slot-off") || !!x.closest(".sched-day").querySelector(".dchip.slot-off"), day: x.closest(".sched-day").dataset.days.split(" "), slot: x.closest("li").dataset.slot })));
+check("schedule: exactly one badge, on the right slot and weekday, with the note", badges.length === 1 && badges[0].slot === slotId && badges[0].day.includes(String(wd)) && /ملغى/.test(badges[0].t) && /لعذر طارئ/.test(badges[0].t) && badges[0].off, badges);
 
 /* when the live endpoint is down or empty the site is exactly as before */
 for (const [name, fulfil] of [["500", { status: 500, body: "x" }], ["empty document", { status: 200, contentType: "application/json", body: "{}" }], ["not JSON", { status: 200, contentType: "text/html", body: "<p>hi</p>" }]]) {

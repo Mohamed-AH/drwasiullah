@@ -159,13 +159,13 @@ function wireSchedule() {
   liveData.then(d => applyNotices(app, d));
   let day = ""; try { day = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "Asia/Riyadh" }).format(new Date()); } catch { return; }
   const i = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].indexOf(day);
-  const el = app.querySelector(`.sched-day[data-day="${i}"]`);
-  if (el) { el.classList.add("today"); el.insertAdjacentHTML("afterbegin", '<span class="today-tag">' + t("today.tag") + '</span>'); }
+  const el = app.querySelector(`.sched-day[data-days~="${i}"]`);   // a card can serve several weekdays (identical timetable): the chip of today is marked as well
+  if (el) { el.classList.add("today"); el.insertAdjacentHTML("afterbegin", '<span class="today-tag">' + t("today.tag") + '</span>'); const c = el.querySelector(`.dchip[data-d="${i}"]`); if (c) c.classList.add("today-chip"); }
   const line = app.querySelector("#live-today"); if (!line) return;
   const cards = [...app.querySelectorAll(".sched-day")];
   const text = card => { const li = [...card.querySelectorAll(".sched-slots li")]; return li.map(x => x.dataset.t).join(t("today.then")) + (li.length && li[li.length - 1].dataset.w ? " — " + li[li.length - 1].dataset.w : ""); };
-  const next = cards.find(c => +c.dataset.day > i) || cards[0];
-  line.textContent = el ? t("today.line", { text: text(el) }) : next ? t("today.next", { day: next.querySelector("h2,h3").textContent, text: text(next) }) : "";
+  const days = cards.flatMap(c => c.dataset.days.split(" ").map(Number).map(d => ({ d, c }))).sort((x, y) => x.d - y.d), nx = days.find(x => x.d > i) || days[0];   // the next weekday that has a timetable
+  line.textContent = el ? t("today.line", { text: text(el) }) : nx ? t("today.next", { day: t("weekday.names")[nx.d], text: text(nx.c) }) : "";
   line.hidden = !line.textContent;
 }
 
