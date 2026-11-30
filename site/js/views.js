@@ -464,8 +464,8 @@ export const footer = (path = "/") => {
     <nav class="foot-col" aria-label="${t("foot.navSite")}"><h2 class="foot-h">${t("foot.site")}</h2><ul class="foot-list">${site}</ul></nav>
     <div class="foot-col"><h2 class="foot-h">${t("foot.channels")}</h2>
       <a class="foot-chan fc-mixlr" href="${MIXLR}" target="_blank" rel="noopener noreferrer"><span class="sh">${ic("radio", 22)}</span><span class="fc-t"><strong>${t("foot.live")}</strong><small>${t("foot.liveOn")}</small></span></a>
-      <a class="foot-chan fc-yt" href="${YT_CHANNEL}" target="_blank" rel="noopener noreferrer"><span class="sh">${brandIc("youtube", 22)}</span><span class="fc-t"><strong>${t("foot.yt")}</strong><small>${t("foot.ytOn")}</small></span></a>
-      <p class="foot-note">${t("foot.sources", { wp: WP_SITE })}</p></div>
+      <a class="foot-chan fc-yt" href="${YT_CHANNEL}" target="_blank" rel="noopener noreferrer"><span class="sh">${ic("youtube", 22)}</span><span class="fc-t"><strong>${t("foot.yt")}</strong><small>${t("foot.ytOn")}</small></span></a>
+      <a class="foot-chan fc-blog" href="${WP_SITE}" target="_blank" rel="noopener noreferrer"><span class="sh">${ic("notebook-pen", 22)}</span><span class="fc-t"><strong>${t("foot.blog")}</strong><small>${t("foot.blogOn")}</small></span></a></div>
   </div>
   <div class="foot-base"><p class="foot-official">${t("foot.official", { name: esc(officialName()), role: esc(t("brand.role")) })}</p>
     <p class="foot-upd">${ic("clock", 14)} ${t("foot.updated", { date: fmtDate(state.DB.updated) })}</p>${switcher(path, "in-foot")}</div></div></footer>`;

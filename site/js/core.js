@@ -233,7 +233,7 @@ export function cleanSchedule(raw) {
 export const isLtr = () => LANG_META[getLang()].dir === "ltr";
 /* the chevrons are drawn for right-to-left pages ("chevron-left" = forward); in a left-to-right page forward points right */
 export const ic = (n, s = 20, cls = "") => `<svg class="ic ${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[n === "chevron-left" && isLtr() ? "chevron-right" : n] || ""}</svg>`;
-export const brandIc = (n, s = 22) => `<svg class="ic brand" width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="${BRANDS[n]}"/></svg>`;   // filled brand glyph (WhatsApp, Telegram, X, Facebook)
+export const brandIc = (n, s = 22) => `<svg class="ic brand" width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="${BRANDS[n]}"/></svg>`;   // filled brand glyph, share buttons only (WhatsApp, Telegram, X, Facebook)
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // Arabic-insensitive search: drop tashkeel/tatweel, unify alef/ya/ta-marbuta, Arabic digits -> latin
 export const norm = s => String(s || "").toLowerCase()

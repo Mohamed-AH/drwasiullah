@@ -430,9 +430,8 @@ h2.sect{margin:0}
 .fc-t{display:flex;flex-direction:column;line-height:1.5}
 .fc-t strong{font:700 16px var(--kufi)}
 .fc-t small{font-size:14px;color:var(--ink-2)}
-.fc-mixlr:hover .sh,.fc-mixlr:focus-visible .sh{background:var(--rubric-fill);color:#fff;border-color:transparent}
+.fc-mixlr:hover .sh,.fc-mixlr:focus-visible .sh,.fc-blog:hover .sh,.fc-blog:focus-visible .sh{background:var(--rubric-fill);color:#fff;border-color:transparent}
 .fc-yt:hover .sh,.fc-yt:focus-visible .sh{background:#c00;color:#fff;border-color:transparent}
-.foot-note{margin:12px 0 0;font-size:14px;line-height:1.9}
 .foot-base{margin-top:34px;padding-top:22px;border-top:1px solid var(--rule);text-align:center}
 .foot-upd{display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px}
 .foot-upd .ic{color:var(--gold)}
