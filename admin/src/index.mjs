@@ -9,7 +9,7 @@ import { requestPublish } from "./publish.mjs";
 import { saveOrder, resetOrder } from "./order.mjs";
 import * as L from "./live.mjs";
 import * as LP from "./live_pages.mjs";
-import { analyticsPage, analyticsCsv } from "./analytics.mjs";
+import { analyticsPage, analyticsCsv, analyticsArticlesCsv } from "./analytics.mjs";
 import * as R from "./reports.mjs";
 import * as H from "./home.mjs";
 import * as Y from "./youtube.mjs";
@@ -126,6 +126,7 @@ export default {
       if (path === "/admin.css") return done(new Response(CSS, { headers: { "content-type": "text/css; charset=utf-8" } }));
       if (path === "/admin.js") return done(new Response(JS, { headers: { "content-type": "text/javascript; charset=utf-8" } }));
       if (path === "/analytics.csv" && can(user.role, "analytics.view")) return done(await analyticsCsv(env.DB, url.searchParams));
+      if (path === "/analytics-articles.csv" && can(user.role, "analytics.view")) return done(await analyticsArticlesCsv(env.DB, url.searchParams));
       if (can(user.role, "reports.view")) {
         if (path === "/reports/lessons.csv") { const sid = url.searchParams.get("series"); return done(await R.lessonsCsv(env.DB, sid ? sid.slice(0, 120) : null)); }
         if (path === "/reports/series.csv") return done(await R.seriesCsv(env.DB));

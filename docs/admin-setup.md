@@ -10,7 +10,7 @@ What the portal contains: login, roles, audit log, browsing and editing of serie
 
 ## Deploy checklist after merging a new version (owner)
 Run in Git Bash from the repo folder after `git pull` (the public site deploys by itself when `main` changes):
-1. `npx wrangler d1 migrations apply drwasiullah --remote` — answer `y`. Safe to repeat; it applies only what is missing (migrations 0001–0005 so far).
+1. `npx wrangler d1 migrations apply drwasiullah --remote` — answer `y`. Safe to repeat; it applies only what is missing (migrations 0001–0006 so far).
 2. `npx wrangler deploy -c admin/wrangler.jsonc` — the admin Worker (needed after every change under `admin/`).
 3. The public Worker (`worker/index.js`: `/health`, `/api/event`, `/api/live`) deploys with the site when `main` changes. Fallback: `npx wrangler deploy`.
 4. If a version needs a one-time data step it is listed in its phase section below (for example refreshing the portal's catalogue copy in phase 4b).
@@ -137,3 +137,6 @@ Portal menu «التقارير». Nothing to deploy except the admin Worker; no 
 
 ## Optional: YouTube length for «إضافة من يوتيوب»
 The screen works without any key (title and channel come from YouTube's public oEmbed). To also fill the length of each video: create a YouTube Data API key restricted to «YouTube Data API v3» (the daily sync already uses one; a separate key is cleaner) and run `npx wrangler secret put YOUTUBE_API_KEY -c admin/wrangler.jsonc`. Without it the editor types the minutes (or leaves them empty).
+
+## Article counters (migration 0006)
+Adds the table `article_stats` and the public endpoint `POST /api/aevent` (reads after 30 s, share-button clicks, copy, print; per page language; only published articles are counted). Setup after merging: `npx wrangler d1 migrations apply drwasiullah --remote` (answer `y`), redeploy the admin Worker (`npx wrangler deploy -c admin/wrangler.jsonc`; the public Worker redeploys with the merge). The numbers appear under «الإحصاءات» → «المقالات والفتاوى». Counting starts only after the migration is applied and cannot be back-filled. Not exported to git (like the lesson counters).

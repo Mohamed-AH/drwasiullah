@@ -3,6 +3,7 @@
 import { esc, layout, hijri, num } from "./html.mjs";
 import { makkahToday } from "./timeutil.mjs";
 
+import { loadArticles } from "./articles.mjs";
 const all = (db, sql, ...a) => db.prepare(sql).bind(...a).all().then(r => r.results);
 const RANGES = { "7": 7, "30": 30, "90": 90, "365": 365, all: 0 };
 const RANGE_AR = { "7": "٧ أيام", "30": "٣٠ يومًا", "90": "٩٠ يومًا", "365": "سنة", all: "كل المدة" };
@@ -63,8 +64,32 @@ function chart(buckets, kindAr) {
   return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="${esc(`مخطط أعمدة ${kindAr}: ${arDigits(total)} حدثًا في ${arDigits(buckets.length)} فترة. التفاصيل في الجدول أدناه.`)}">${grid}${bars}${axis}</svg>`;
 }
 
+/* ---------- articles and fatwas (table article_stats, filled by POST /api/aevent) ---------- */
+const AEV = [["read", "قراءة"], ["copy", "نسخ الرابط"], ["print", "طباعة"], ["share_whatsapp", "واتساب"], ["share_telegram", "تيليجرام"], ["share_x", "إكس"], ["share_facebook", "فيسبوك"], ["share_native", "قائمة الهاتف"]];
+async function articleStats(db, p) {
+  const end = makkahToday();
+  let start = end;
+  if (p.range === "all") { const f = await db.prepare("SELECT MIN(day) d FROM article_stats").first(); start = f && f.d ? f.d : end; }
+  else start = iso(ms(end) - (RANGES[p.range] - 1) * DAY);
+  const [rows, arts] = await Promise.all([all(db, "SELECT article_id id, lang, event e, SUM(n) n FROM article_stats WHERE day >= ? AND day <= ? GROUP BY article_id, lang, event", start, end), loadArticles(db)]);
+  const titles = new Map(arts.list.map(a => [a.id, a.title])), by = new Map();
+  for (const r of rows) {
+    const o = by.get(r.id) || { id: r.id, title: titles.get(r.id) ?? r.id, readAr: 0, readEn: 0, copy: 0, print: 0, share_whatsapp: 0, share_telegram: 0, share_x: 0, share_facebook: 0, share_native: 0 };
+    if (r.e === "read") o[r.lang === "en" ? "readEn" : "readAr"] += r.n; else o[r.e] += r.n;
+    by.set(r.id, o);
+  }
+  const list = [...by.values()].map(o => ({ ...o, reads: o.readAr + o.readEn, shares: o.share_whatsapp + o.share_telegram + o.share_x + o.share_facebook + o.share_native })).sort((a, b) => b.reads + b.shares - (a.reads + a.shares) || a.id.localeCompare(b.id));
+  const sum = k => list.reduce((t, o) => t + o[k], 0);
+  return { start, end, list, totals: { reads: sum("reads"), readAr: sum("readAr"), readEn: sum("readEn"), shares: sum("shares"), copy: sum("copy"), print: sum("print") } };
+}
+const articleSection = (a, link) => `<h2>المقالات والفتاوى — ${esc(arDigits(a.start))} إلى ${esc(arDigits(a.end))}</h2>
+<p class="muted">القراءة = ٣٠ ثانية والصفحة ظاهرة. المشاركة = الضغط على زر المشاركة (لا نعرف إن أتمّها الزائر). يُحصى الإنجليزي والعربي منفصلين. أعداد مجهولة الهوية، وتبدأ من تاريخ تفعيل العدّاد.</p>
+<div class="cards"><div class="card"><b>${num(a.totals.reads)}</b><span>قراءات (عربي ${num(a.totals.readAr)} · English ${num(a.totals.readEn)})</span></div><div class="card"><b>${num(a.totals.shares)}</b><span>ضغطات مشاركة</span></div><div class="card"><b>${num(a.totals.copy)}</b><span>نسخ الرابط</span></div><div class="card"><b>${num(a.totals.print)}</b><span>طباعة</span></div></div>
+<div class="scroll" tabindex="0" role="region" aria-label="إحصاءات المقالات"><table><thead><tr><th>المقال</th><th>قراءات عربي</th><th>قراءات English</th>${AEV.slice(1).map(([, n]) => `<th>${n}</th>`).join("")}</tr></thead><tbody>${a.list.length ? a.list.map(o => `<tr><td><a href="/articles/${encodeURIComponent(o.id)}">${esc(o.title)}</a></td><td>${num(o.readAr)}</td><td>${num(o.readEn)}</td>${AEV.slice(1).map(([k]) => `<td>${num(o[k])}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${2 + AEV.length}" class="muted">لا بيانات في هذه الفترة.</td></tr>`}</tbody></table></div>
+<p><a href="${link}">تنزيل CSV للمقالات</a></p>`;
+
 export async function analyticsPage(db, user, query) {
-  const p = await parseParams(db, query), per = await period(db, p), bk = bucketOf(per);
+  const p = await parseParams(db, query), per = await period(db, p), bk = bucketOf(per), art = await articleStats(db, p);
   const cur = where(p, per.start, per.end);
   const prevStart = per.days ? iso(ms(per.start) - per.days * DAY) : null, prevEnd = per.days ? iso(ms(per.start) - DAY) : null;
   const [curTot, prevTot, raw, top, bySeries, seriesList] = await Promise.all([
@@ -101,7 +126,7 @@ ${any ? `${legend}<div class="chartbox" tabindex="0" role="region" aria-label="�
 <details><summary>عرض الجدول</summary>${T("النشاط بحسب الفترة", ["الفترة", "استماع", "تحميل", "مشاهدة"], buckets.slice().reverse().map(b => `<tr><td>${esc(b.label)}</td><td>${num(b.play)}</td><td>${num(b.download)}</td><td>${num(b.watch)}</td></tr>`).join(""))}</details>` : '<p class="muted">لا بيانات في هذه الفترة بعد.</p>'}
 <h2>أكثر الدروس (${esc(EV_AR[p.event])})</h2>${T("أكثر الدروس", ["الدرس", "السلسلة", "استماع", "تحميل", "مشاهدة"], top.map(r => `<tr><td><a href="/lessons/${encodeURIComponent(r.id)}">${esc(r.title ?? r.id)}</a></td><td><a href="/series/${encodeURIComponent(r.sid)}">${esc(r.series || "")}</a></td><td>${num(r.p)}</td><td>${num(r.d)}</td><td>${num(r.w)}</td></tr>`).join(""))}
 ${p.series ? "" : `<h2>حسب السلسلة</h2>${T("حسب السلسلة", ["السلسلة", "استماع", "تحميل", "مشاهدة", "الحصة"], bySeries.map(r => `<tr><td><a href="/analytics${qs(p, { series: r.id })}">${esc(r.title)}</a></td><td>${num(r.p)}</td><td>${num(r.d)}</td><td>${num(r.w)}</td><td>${share(r.t)}</td></tr>`).join(""))}`}`;
-  return layout({ title: "الإحصاءات", user, path: "/analytics", body });
+  return layout({ title: "الإحصاءات", user, path: "/analytics", body: body + "\n" + articleSection(art, "/analytics-articles.csv" + qs({ range: p.range })) });
 }
 
 /* CSV of per-lesson totals for the chosen period (Excel-friendly: UTF-8 with BOM; cells that could run as formulas are neutralised) */
@@ -113,4 +138,14 @@ export async function analyticsCsv(db, query) {
     ${FROM} WHERE ${w.sql} GROUP BY s.lesson_id ORDER BY SUM(s.n) DESC, s.lesson_id`, ...w.args);
   const lines = [["lesson_id", "title", "series_id", "series", "plays", "downloads", "watches", "from", "to"], ...rows.map(r => [r.id, r.title, r.sid, r.series, r.p, r.d, r.w, per.start, per.end])];
   return new Response("﻿" + lines.map(l => l.map(cell).join(",")).join("\r\n") + "\r\n", { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="analytics-${per.start}_${per.end}.csv"` } });
+}
+
+/* CSV of article counters for the chosen period: one row per article and language */
+export async function analyticsArticlesCsv(db, query) {
+  const p = await parseParams(db, query), a = await articleStats(db, p);
+  const rows = await all(db, "SELECT article_id id, lang, event e, SUM(n) n FROM article_stats WHERE day >= ? AND day <= ? GROUP BY article_id, lang, event", a.start, a.end);
+  const titles = new Map(a.list.map(o => [o.id, o.title])), key = r => r.id + "|" + r.lang, m = new Map();
+  for (const r of rows) { const o = m.get(key(r)) || { id: r.id, lang: r.lang, ...Object.fromEntries(AEV.map(([k]) => [k, 0])) }; o[r.e] = r.n; m.set(key(r), o); }
+  const lines = [["article_id", "title", "page_language", ...AEV.map(([k]) => k), "from", "to"], ...[...m.values()].sort((x, y) => x.id.localeCompare(y.id) || x.lang.localeCompare(y.lang)).map(o => [o.id, titles.get(o.id), o.lang, ...AEV.map(([k]) => o[k]), a.start, a.end])];
+  return new Response("\uFEFF" + lines.map(l => l.map(cell).join(",")).join("\r\n") + "\r\n", { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="article-analytics-${a.start}_${a.end}.csv"` } });
 }

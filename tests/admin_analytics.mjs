@@ -55,6 +55,19 @@ check("CSV: tadrib-0001 has 10 plays, 2 downloads, 0 watches; tadrib-0002 is lis
 check("CSV honours the series filter", !(await (await get("/analytics.csv?range=30&series=tadrib")).text()).includes(VIDEO));
 check("CSV cells that could run as formulas are neutralised, quotes escaped", cell("=HYPERLINK(1)") === "'=HYPERLINK(1)" && cell("+1") === "'+1" && cell('a"b,c') === '"a""b,c"' && cell("عادي") === "عادي");
 
+/* articles and fatwas (seed: art-test-a today ar read 6, whatsapp 2, copy 1, en read 3, x 1; -1d ar read 2, print 1; art-test-b -1d ar read 1; art-test-a -40d ar read 10) */
+h = await html("/analytics");
+const ac = (/<h2>المقالات والفتاوى[\s\S]*$/.exec(h) || [""])[0], acards = cards(ac);
+check("articles section (30 days): reads 12 (ar 9, English 3), shares 3, copies 1, prints 1", acards.length === 4 && acards[0].n === num(12) && acards[0].t.includes(num(9)) && acards[0].t.includes(num(3)) && acards[1].n === num(3) && acards[2].n === num(1) && acards[3].n === num(1), JSON.stringify(acards));
+const trA = (/<tr><td><a href="\/articles\/art-test-a">[\s\S]*?<\/tr>/.exec(ac) || [""])[0];
+check("per-article row: ar reads 8, en reads 3, copy 1, print 1, whatsapp 2, x 1 (the 40-day-old row is outside the period)", [8, 3, 1, 1, 2, 0, 1, 0, 0].every(n => trA.includes(`<td>${num(n)}</td>`)) && !trA.includes(num(18)), trA);
+check("the quieter article is listed after it", ac.indexOf("art-test-a") < ac.indexOf("art-test-b") && ac.includes("art-test-b"));
+h = await html("/analytics?range=7");
+check("range 7 days: same numbers; range all includes the 40-day-old reads (22 in all)", (/<h2>المقالات والفتاوى[\s\S]*$/.exec(h) || [""])[0].includes(num(12)) && (/<h2>المقالات والفتاوى[\s\S]*$/.exec(await html("/analytics?range=all")) || [""])[0].includes(num(22)));
+const ra = await get("/analytics-articles.csv?range=30"), ba = new Uint8Array(await ra.arrayBuffer()), ta = new TextDecoder().decode(ba.slice(3));
+check("articles CSV: BOM, attachment, header, one row per article and language", ba[0] === 0xef && /attachment; filename="article-analytics-/.test(ra.headers.get("content-disposition")) && ta.startsWith("article_id,title,page_language,read,copy,print,share_whatsapp,share_telegram,share_x,share_facebook,share_native,from,to\r\n") && /\nart-test-a,art-test-a,ar,8,1,1,2,0,0,0,0,/.test(ta) && /\nart-test-a,art-test-a,en,3,0,0,0,0,1,0,0,/.test(ta) && /\nart-test-b,art-test-b,ar,1,/.test(ta), JSON.stringify(ta.slice(0, 500)));
+check("articles CSV: an editor gets 404", (await get("/analytics-articles.csv", E)).status === 404);
+
 /* permissions */
 check("an editor gets 404 for the page and the CSV; the menu hides it", (await get("/analytics", E)).status === 404 && (await get("/analytics.csv", E)).status === 404 && !(await html("/", E)).includes('href="/analytics"'));
 console.log(bad ? `${bad} FAILED` : "all analytics dashboard checks passed");

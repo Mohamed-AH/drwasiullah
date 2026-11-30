@@ -67,6 +67,36 @@ async function countEvent(request, env, url) {
   return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
 }
 
+/* POST /api/aevent {a, l, e}: anonymous article counters (table article_stats): a = article id, l = "ar" | "en" (which page), e = read (30 s on the page) | copy | print | share_*.
+   Same rules as /api/event: same-origin only, only articles that are published (ids come from the static /data/articles.json, cached 5 min per isolate), always 204, nothing about the visitor is kept. */
+const AEVENTS = ["read", "copy", "print", "share_native", "share_whatsapp", "share_telegram", "share_x", "share_facebook"];
+let ARTICLE_IDS = { at: 0, ids: new Set() };
+async function articleIds(env, url) {
+  if (Date.now() - ARTICLE_IDS.at < 300e3 && ARTICLE_IDS.at) return ARTICLE_IDS.ids;
+  try {
+    const r = await env.ASSETS.fetch(new Request(url.origin + "/data/articles.json"));
+    const d = r.ok ? await r.json() : null;
+    ARTICLE_IDS = { at: Date.now(), ids: new Set(((d && d.articles) || []).map(a => a && a.id).filter(i => typeof i === "string")) };
+  } catch { ARTICLE_IDS = { at: Date.now() - 240e3, ids: ARTICLE_IDS.ids }; }                       // keep the old list and retry in a minute
+  return ARTICLE_IDS.ids;
+}
+async function countArticleEvent(request, env, url) {
+  if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
+  const origin = request.headers.get("origin");
+  let same = request.headers.get("sec-fetch-site") === "same-origin";
+  if (!same && origin) { try { same = new URL(origin).host === url.host; } catch { /* malformed */ } }
+  if (!same) return new Response(null, { status: 403 });
+  try {
+    if (+request.headers.get("content-length") > 300) return new Response(null, { status: 413 });
+    const b = JSON.parse(await request.text());
+    if (b && typeof b.a === "string" && /^[a-z0-9][a-z0-9-]{1,59}$/.test(b.a) && (b.l === "ar" || b.l === "en") && AEVENTS.includes(b.e) && env.DB && (await articleIds(env, url)).has(b.a)) {
+      const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+      await env.DB.prepare("INSERT INTO article_stats (day, article_id, lang, event, n) VALUES (?1, ?2, ?3, ?4, 1) ON CONFLICT (day, article_id, lang, event) DO UPDATE SET n = n + 1").bind(day, b.a, b.l, b.e).run();
+    }
+  } catch (e) { console.error("article count failed:", e && e.message); }
+  return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+}
+
 /* GET /api/live: what changes without a rebuild (banners, announcements, schedule notices), from D1, cached 60 s per edge location so visitors do not touch the
    database. Plain JSON, no personal data. Any failure answers an empty document (the site simply shows nothing). `LIVE_TTL` (seconds) can be lowered in tests. */
 async function liveDoc(env) {
@@ -97,6 +127,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/api/live") return live(request, env, ctx, url);
     if (url.pathname === "/api/event") return countEvent(request, env, url);
+    if (url.pathname === "/api/aevent") return countArticleEvent(request, env, url);
     if (url.pathname !== "/health" && url.pathname !== "/health/") return env.ASSETS.fetch(request);
     if (!memo || Date.now() - memo.at > CACHE_MS) memo = { at: Date.now(), body: await runChecks(env) };
     const body = memo.body;

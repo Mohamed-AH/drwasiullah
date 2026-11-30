@@ -355,7 +355,7 @@ function articlePage(id) {
   const a = articleById[id]; if (!a) return null;
   const c = crumbs([{ t: t("art.title"), h: href.articles() }, { t: a.title }]);
   const rel = (a.related || []).map(i => seriesById[i]).filter(Boolean), url = SITE + href.article(a.id);
-  const html = `${c.html}<article class="art"><header class="art-h"><span class="tag gold">${ic("file-text", 13)}${esc(artKind(a))}</span>${a.hd ? `<span class="art-date">${ldate(a)}</span>` : ""}${enOf(a) ? `<a class="art-lang" href="${href.articleEn(a.id)}" hreflang="en" lang="en">${ic("languages", 15)} ${EN.readEnglish}</a>` : ""}<h1 class="page-h">${esc(a.title)}</h1></header>
+  const html = `${c.html}<article class="art" data-aid="${esc(a.id)}"><header class="art-h"><span class="tag gold">${ic("file-text", 13)}${esc(artKind(a))}</span>${a.hd ? `<span class="art-date">${ldate(a)}</span>` : ""}${enOf(a) ? `<a class="art-lang" href="${href.articleEn(a.id)}" hreflang="en" lang="en">${ic("languages", 15)} ${EN.readEnglish}</a>` : ""}<h1 class="page-h">${esc(a.title)}</h1></header>
     ${a.q ? `<aside class="art-q" aria-labelledby="aq-h"><h2 id="aq-h">${t("art.question")}</h2><p>${esc(a.q)}</p></aside>` : ""}
     <div class="art-body">${a.q ? `<h2>${t("art.answer")}</h2>` : ""}${artBlocks(a.body)}</div>
     ${a.source ? `<p class="art-src"><strong>${t("art.source")}:</strong> ${esc(a.source)}</p>` : ""}
@@ -378,7 +378,7 @@ const salat = h => h.replace(/\uFDFA/g, '<span class="sal" lang="ar">\uFDFA</spa
 function articleEnPage(id) {
   const a = articleById[id], tr = a && enOf(a); if (!tr) return null;
   const url = SITE + href.articleEn(a.id), arUrl = SITE + href.article(a.id), rel = (a.related || []).map(i => seriesById[i]).filter(Boolean), blurb = excerpt({ q: tr.q, body: tr.body }, 140), when = hijriEn(a.hd);
-  const html = `<article class="art art-en" lang="en" dir="ltr"><header class="art-h"><span class="tag gold">${ic("file-text", 13)}${a.kind === "article" ? EN.article : EN.fatwa}</span>${when ? `<span class="art-date">${esc(when)}</span>` : ""}<a class="art-lang" href="${href.article(a.id)}" hreflang="ar" lang="ar" aria-label="${EN.arabicAria}">${ic("languages", 15)} ${EN.arabic}</a><h1 class="page-h">${esc(tr.title)}</h1></header>
+  const html = `<article class="art art-en" lang="en" dir="ltr" data-aid="${esc(a.id)}"><header class="art-h"><span class="tag gold">${ic("file-text", 13)}${a.kind === "article" ? EN.article : EN.fatwa}</span>${when ? `<span class="art-date">${esc(when)}</span>` : ""}<a class="art-lang" href="${href.article(a.id)}" hreflang="ar" lang="ar" aria-label="${EN.arabicAria}">${ic("languages", 15)} ${EN.arabic}</a><h1 class="page-h">${esc(tr.title)}</h1></header>
     ${tr.q ? `<aside class="art-q" aria-labelledby="aq-h"><h2 id="aq-h">${EN.question}</h2><p>${esc(tr.q)}</p></aside>` : ""}
     <div class="art-body">${tr.q ? `<h2>${EN.answer}</h2>` : ""}${salat(artBlocks(tr.body))}</div>
     ${tr.source ? `<p class="art-src"><strong>${EN.source}:</strong> ${esc(tr.source)}</p>` : ""}
