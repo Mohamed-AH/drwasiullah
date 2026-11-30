@@ -73,6 +73,7 @@ export const AR = {
   "hero.search": "ابحث عن درس أو كتاب أو باب… مثال: صحيح مسلم كتاب الحج",
   "stat.lessons": "مادة علمية", "stat.series": "سلسلة", "stat.books": "كتابًا",
   "home.featuredName": "سلسلة مميزة", "feat.start": "ابدأ من المجلس الأول", "feat.open": "صفحة السلسلة", "feat.span": p => `${p.a} – ${p.b}`, "series.related": "انظر أيضًا",
+  "home.articleName": "مقال أو فتوى مميزة", "art.title": "الفتاوى والمقالات", "art.lede": "فتاوى ومقالات منسوبة إلى الشيخ، كما وردتنا من فريقه.", "art.fatwa": "فتوى", "art.article": "مقال", "art.question": "السؤال", "art.answer": "الجواب", "art.readFatwa": "اقرأ الفتوى", "art.readArticle": "اقرأ المقال", "art.copy": "نسخ الرابط", "art.copied": "تم نسخ الرابط", "art.print": "طباعة", "art.source": "المصدر", "art.all": "كل الفتاوى والمقالات", "art.metaDesc": "فتاوى ومقالات للشيخ أ.د. وصي الله بن محمد عباس حفظه الله.", "art.aria": "أدوات المقال",
   "home.news": "آخر الإعلانات", "home.schedule": "جدول الدروس الأسبوعي", "home.about": "عن الشيخ", "home.sections": "الأقسام", "home.shelf": "خزانة الكتب", "home.latest": "أحدث المواد",
   "home.allNews": "كل الإعلانات", "home.fullSchedule": "الجدول كاملًا", "home.readMore": "اقرأ المزيد", "home.allSections": "كل الأقسام", "home.all": "الكل",
   "home.schedNote": "بتوقيت مكة المكرمة؛ الجدول قابل للتغيير.",

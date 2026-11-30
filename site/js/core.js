@@ -33,7 +33,7 @@ export const SPINE_H = [318, 284, 300, 262, 292, 248, 276];
 export const PAGE = 60;
 
 /* ───────── Data (filled by init) ─────────  lookup tables have no prototype: "__proto__" is not an id */
-export const state = { DB: null, bio: null, bioLang: "ar", schedule: null, home: null, homeCustom: false };
+export const state = { articles: [], DB: null, bio: null, bioLang: "ar", schedule: null, home: null, homeCustom: false };
 export const byId = Object.create(null), seriesById = Object.create(null), secById = Object.create(null);
 
 /* Make our own R2 copy (tools/mirror_media.py -> data/media.json) the primary link and keep the original as src_alt / url_alt.
@@ -112,7 +112,7 @@ export function applyOrder(cat, lib, order) {
 /* Library files that add to library.json (lessons imported from other sources, e.g. data/makkah.json). */
 export const mergeLibraries = (...libs) => libs.filter(Boolean).reduce((a, b) => ({ ...a, ...b, series: [...(a.series || []), ...(b.series || [])], lessons: [...(a.lessons || []), ...(b.lessons || [])], books: [...(a.books || []), ...(b.books || [])] }), {});
 
-export function init(cat, lib = {}, bio = null, media = null, schedule = null, home = null) {
+export function init(cat, lib = {}, bio = null, media = null, schedule = null, home = null, articles = null) {
   lib = applyMedia(lib, media);
   SECTIONS.forEach(s => secById[s.id] = s);
   const DB = {
@@ -130,6 +130,7 @@ export function init(cat, lib = {}, bio = null, media = null, schedule = null, h
   DB.series = DB.series.filter(s => s.count > 0);
   state.DB = DB;
   state.schedule = cleanSchedule(schedule);   // optional: the weekly timetable (data/schedule.json)
+  state.articles = cleanArticles(articles); for (const k of Object.keys(articleById)) delete articleById[k]; state.articles.forEach(a => articleById[a.id] = a);   // optional: published articles and fatwas (data/articles.json)
   state.home = cleanHome(home); state.homeCustom = !!home;               // optional: order/visibility of the home page blocks (data/home.json); without it the default layout
   setBio(bio);
   return DB;
@@ -150,10 +151,41 @@ function localised(o) {
   return o;
 }
 
+/* ───────── Articles and fatwas ─────────  data/articles.json -> { articles: [{ id, title, kind: "fatwa"|"article", q?, body, source?, hd? }] } (published ones only; the portal keeps drafts).
+   Everything is whitelisted and length-capped; the body is plain text with three markers (parseBody). Nothing here is HTML. */
+export const articleById = Object.create(null);
+const ARTICLE_CLIP = (v, n) => String(v ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, n);
+export function cleanArticles(raw) {
+  const given = raw && typeof raw === "object" && Array.isArray(raw.articles) ? raw.articles : [], seen = new Set(), out = [];
+  for (const x of given) {
+    if (!x || typeof x !== "object" || !/^[a-z0-9][a-z0-9-]{1,59}$/.test(String(x.id)) || seen.has(x.id)) continue;
+    const title = ARTICLE_CLIP(x.title, 200).replace(/\n/g, " "), body = ARTICLE_CLIP(x.body, 20000);
+    if (!title || !body) continue;
+    seen.add(x.id);
+    const hd = /^1[34]\d{2}-(?:[1-9]|1[0-2])-(?:[1-9]|[12]\d|30)$/.test(String(x.hd)) ? String(x.hd) : "";
+    out.push({ id: x.id, title, kind: x.kind === "article" ? "article" : "fatwa", ...(ARTICLE_CLIP(x.q, 1500) ? { q: ARTICLE_CLIP(x.q, 1500) } : {}), body, ...(ARTICLE_CLIP(x.source, 400) ? { source: ARTICLE_CLIP(x.source, 400).replace(/\n/g, " ") } : {}), ...(hd ? { hd } : {}) });
+  }
+  return out;
+}
+/* body text -> blocks. One line = one paragraph; "> " starts a quote (the Qur'an, a hadith, an athar; consecutive lines join one quote);
+   a whole line in [square brackets] is the source line of the quote above it; "## " is a sub-heading. Blank lines are ignored. */
+export function parseBody(text) {
+  const out = [];
+  for (const raw of String(text ?? "").split("\n")) {
+    const line = raw.trim(); if (!line) continue;
+    let m;
+    if ((m = /^>\s?(.*)$/.exec(line))) { const last = out[out.length - 1]; if (last && last.t === "quote" && !last.closed) last.lines.push(m[1]); else out.push({ t: "quote", lines: [m[1]] }); }
+    else if ((m = /^\[(.+)\]$/.exec(line))) { const last = out[out.length - 1]; if (last && last.t === "quote") last.closed = true; out.push({ t: "src", text: m[1] }); }
+    else if ((m = /^##\s+(.+)$/.exec(line))) out.push({ t: "h", text: m[1] });
+    else { const last = out[out.length - 1]; if (last && last.t === "quote") last.closed = true; out.push({ t: "p", text: line }); }
+  }
+  return out;
+}
+
 /* ───────── Home layout ─────────  data/home.json -> { blocks: [{ id, on, title?, count?, series? }] }. The hero stays first and fixed.
    A fixed palette of blocks (not a page builder): unknown ids are dropped, missing ones are appended with their defaults, everything else is clamped. */
 export const HOME_BLOCKS = [
-  { id: "featured", name: AR["home.featuredName"], off: true }, { id: "news", name: AR["home.news"] }, { id: "schedule", name: AR["home.schedule"] }, { id: "about", name: AR["home.about"] },
+  { id: "featured", name: AR["home.featuredName"], off: true }, { id: "article", name: AR["home.articleName"], off: true }, { id: "news", name: AR["home.news"] }, { id: "schedule", name: AR["home.schedule"] }, { id: "about", name: AR["home.about"] },
   { id: "sections", name: AR["home.sections"] }, { id: "shelf", name: AR["home.shelf"], count: 10, min: 3, max: 16 }, { id: "latest", name: AR["home.latest"], count: 8, min: 4, max: 24 },
 ];
 export function cleanHome(raw) {
@@ -164,6 +196,7 @@ export function cleanHome(raw) {
     const title = clip(x && x.title, 60); if (title) b.title = title;
     if (def.count) { const c = Number.parseInt(x && x.count, 10); b.count = Number.isInteger(c) ? Math.min(def.max, Math.max(def.min, c)) : def.count; }
     if (def.id === "shelf") { const ids = Array.isArray(x && x.series) ? x.series.filter(i => typeof i === "string" && seriesById[i]) : []; b.series = [...new Set(ids)].slice(0, def.max); }
+    if (def.id === "article") b.article = x && typeof x.article === "string" && articleById[x.article] ? x.article : "";
     if (def.id === "featured") b.series = x && typeof x.series === "string" && seriesById[x.series] ? x.series : "";
     return b;
   };
@@ -294,7 +327,8 @@ export const isFlat = secId => seriesIn(secId).length === 1;   // a section with
 /* every internal link goes through here: the language prefix ("" for Arabic, "/en", "/ur") comes from the page being rendered */
 export const href = {
   home: () => langPrefix() + "/", library: () => langPrefix() + "/library/", books: () => langPrefix() + "/books/", about: () => langPrefix() + "/about/",
-  schedule: () => langPrefix() + "/schedule/", news: () => langPrefix() + "/news/",
+  schedule: () => langPrefix() + "/schedule/", news: () => langPrefix() + "/news/", articles: () => langPrefix() + "/articles/",
+  article: id => `${langPrefix()}/article/${encodeURIComponent(id)}/`,
   series: id => `${langPrefix()}/series/${encodeURIComponent(id)}/`,
   lesson: id => `${langPrefix()}/lesson/${encodeURIComponent(id)}/`,
   search: (qs = "") => langPrefix() + "/search/" + qs,

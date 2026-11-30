@@ -122,7 +122,18 @@ function wire(p, byNavigation) {
   else if (w.t === "schedule") wireSchedule();
   else if (w.t === "news") liveData.then(d => fillNews(app.querySelector("#live-news-all"), d, 50, "h2"));
   else if (w.t === "lesson") wireLesson(w, byNavigation);
+  else if (w.t === "article") wireArticle();
   wireShelves();
+}
+
+// An article page: copy the link, print.
+function wireArticle() {
+  const msg = app.querySelector("#art-msg");
+  app.querySelector("[data-print]")?.addEventListener("click", () => window.print());
+  app.querySelector("[data-copy]")?.addEventListener("click", () => {
+    const url = location.origin + location.pathname, done = () => { if (msg) { msg.textContent = t("art.copied"); setTimeout(() => { msg.textContent = ""; }, 2500); } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => {});
+  });
 }
 
 // A shelf with more books than fit scrolls sideways; a mouse has no swipe, so offer arrows (touch screens keep swiping).
@@ -307,10 +318,10 @@ async function suggestLanguage() {
 suggestLanguage();
 liveData.then(d => renderBanners(document.getElementById("live-banner"), d));
 const getJSON = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
-const hasBio = !!document.querySelector(`a[href="${href.about()}"]`), hasSchedule = !!document.querySelector(`a[href="${href.schedule()}"]`), hasHome = !!document.querySelector("#live-banner[data-home]");   // the build links /about/ only when data/bio.json exists: no 404 request while the bio is dormant
-Promise.all([langReady, getJSON("/catalogue.json"), getJSON("/data/library.json"), hasBio ? (PAGE_LANG === "ar" ? getJSON("/data/bio.json") : getJSON(`/data/bio.${PAGE_LANG}.json`).then(b => b ? { b, l: PAGE_LANG } : getJSON("/data/bio.json").then(a => a && { b: a, l: "ar" }))) : null, hasSchedule ? getJSON("/data/schedule.json") : null, hasHome ? getJSON("/data/home.json") : null]).then(([, cat, lib, bio, schedule, home]) => {
+const hasBio = !!document.querySelector(`a[href="${href.about()}"]`), hasSchedule = !!document.querySelector(`a[href="${href.schedule()}"]`), hasHome = !!document.querySelector("#live-banner[data-home]"), hasArticles = !!document.querySelector(`a[href="${href.articles()}"]`);   // the build links /about/ only when data/bio.json exists: no 404 request while the bio is dormant
+Promise.all([langReady, getJSON("/catalogue.json"), getJSON("/data/library.json"), hasBio ? (PAGE_LANG === "ar" ? getJSON("/data/bio.json") : getJSON(`/data/bio.${PAGE_LANG}.json`).then(b => b ? { b, l: PAGE_LANG } : getJSON("/data/bio.json").then(a => a && { b: a, l: "ar" }))) : null, hasSchedule ? getJSON("/data/schedule.json") : null, hasHome ? getJSON("/data/home.json") : null, hasArticles ? getJSON("/data/articles.json") : null]).then(([, cat, lib, bio, schedule, home, articles]) => {
   if (!cat) throw new Error("no catalogue");
-  init(cat, lib || {}, bio && bio.b ? bio.b : bio, null, schedule, home);
+  init(cat, lib || {}, bio && bio.b ? bio.b : bio, null, schedule, home, articles);
   if (bio && bio.b) setBio(bio.b, bio.l);
   const legacy = () => { if (location.hash.startsWith("#/")) { history.replaceState(null, "", hashToPath(location.hash)); return true; } return false; };   // old shared links (#/watch/ID …)
   legacy();
