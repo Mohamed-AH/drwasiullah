@@ -71,7 +71,7 @@ ${id ? `<p>المعرّف: <span class="ltr">${esc(id)}</span></p>` : `<p><label
 <details${a.desc || (a.phrases || []).length || (a.related || []).length ? " open" : ""}><summary>للبحث والمشاركة (اختياري)</summary>
 <p><label>وصف قصير لمحركات البحث وللمشاركة (حتى ${LIMITS.desc} حرفًا؛ إن تُرك فارغًا يؤخذ مطلع السؤال)<br><textarea name="desc" rows="2" maxlength="${LIMITS.desc}" class="wide">${esc(a.desc ?? "")}</textarea></label></p>
 <p><label>عبارات يبحث بها الناس عن المسألة (عبارة في كل سطر، حتى ٤؛ تظهر في سطر صغير أسفل المادة ولا تُحشى في النص)<br><textarea name="phrases" rows="4" maxlength="400" class="wide">${esc((a.phrases || []).join("\n"))}</textarea></label></p>
-<p>اقرأ أيضًا (سلاسل ذات صلة، حتى ٤):</p><div class="checks">${allSeries.map(o => `<label><input type="checkbox" name="related" value="${esc(o.id)}"${(a.related || []).includes(o.id) ? " checked" : ""}> ${esc(o.title)}</label>`).join("")}</div></details>
+<p>دروس ذات صلة (سلاسل يشاهدها القارئ أو يستمع إليها، حتى ٤):</p><div class="checks">${allSeries.map(o => `<label><input type="checkbox" name="related" value="${esc(o.id)}"${(a.related || []).includes(o.id) ? " checked" : ""}> ${esc(o.title)}</label>`).join("")}</div></details>
 <p><label>المصدر / ملاحظة (اختياري، يظهر أسفل المادة)<br><input name="source" class="wide" maxlength="${LIMITS.source}" value="${esc(a.source ?? "")}"></label></p>
 <p><button>حفظ</button> <a href="/articles">إلغاء</a></p></form>`;
   return layout({ title: id ? "تعديل مادة" : "مادة جديدة", user, path: "/articles", body, flash });
