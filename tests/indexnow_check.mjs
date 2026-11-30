@@ -1,0 +1,24 @@
+/* scripts/indexnow.mjs: which URLs are pinged, the request, the key file. No network. */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { changedUrls, findKey, ping } from "../scripts/indexnow.mjs";
+let bad = 0;
+const check = (n, c, x = "") => { if (!c) bad++; console.log(`${c ? "ok  " : "FAIL"} ${n}${c ? "" : "  " + String(x).slice(0, 300)}`); };
+const a = { id: "one-x", title: "t", body: "b" }, b = { id: "two-x", title: "t2", body: "b2" };
+check("nothing changed -> nothing pinged", changedUrls({ articles: [a, b] }, { articles: [a, b] }).length === 0 && changedUrls(null, { articles: [] }).length === 0 && changedUrls(null, null).length === 0);
+const u = changedUrls({ articles: [a] }, { articles: [a, b] });
+check("a new article -> its URL, the list page and the home page", JSON.stringify(u) === JSON.stringify(["https://drwasiullah.com/article/two-x/", "https://drwasiullah.com/articles/", "https://drwasiullah.com/"]), JSON.stringify(u));
+check("an edited article is pinged; an unpublished one is not", changedUrls({ articles: [a, b] }, { articles: [{ ...a, title: "new" }, b] })[0].endsWith("/article/one-x/") && changedUrls({ articles: [a, b] }, { articles: [b] }).length === 0);
+check("hostile ids are never turned into URLs", changedUrls(null, { articles: [{ id: "../x", title: "t", body: "b" }, { id: "A B", title: "t" }] }).length === 0);
+const d = fs.mkdtempSync(path.join(os.tmpdir(), "inow-")), key = "0123456789abcdef0123456789abcdef";
+check("no key file -> empty", findKey(d) === "");
+fs.writeFileSync(path.join(d, key + ".txt"), "wrong"); check("a key file whose content is not its name is refused", findKey(d) === "");
+fs.writeFileSync(path.join(d, key + ".txt"), key + "\n"); check("a valid key file is found", findKey(d) === key);
+let sent; const st = await ping(["https://drwasiullah.com/x/"], key, async (url, o) => { sent = { url, o }; return { status: 202 }; });
+const body = JSON.parse(sent.o.body);
+check("request: POST to api.indexnow.org with host, key, key location and URL list", st === 202 && sent.url === "https://api.indexnow.org/indexnow" && sent.o.method === "POST" && body.host === "drwasiullah.com" && body.key === key && body.keyLocation === `https://drwasiullah.com/${key}.txt` && body.urlList.length === 1);
+const real = fs.readdirSync("site").find(n => /^[0-9a-f]{32}\.txt$/.test(n));
+check("the repo's own key file is valid", real && findKey("site") === real.slice(0, -4));
+console.log(bad ? `${bad} FAILED` : "all IndexNow checks passed");
+process.exit(bad ? 1 : 0);

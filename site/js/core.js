@@ -163,7 +163,10 @@ export function cleanArticles(raw) {
     if (!title || !body) continue;
     seen.add(x.id);
     const hd = /^1[34]\d{2}-(?:[1-9]|1[0-2])-(?:[1-9]|[12]\d|30)$/.test(String(x.hd)) ? String(x.hd) : "";
-    out.push({ id: x.id, title, kind: x.kind === "article" ? "article" : "fatwa", ...(ARTICLE_CLIP(x.q, 1500) ? { q: ARTICLE_CLIP(x.q, 1500) } : {}), body, ...(ARTICLE_CLIP(x.source, 400) ? { source: ARTICLE_CLIP(x.source, 400).replace(/\n/g, " ") } : {}), ...(hd ? { hd } : {}) });
+    const desc = ARTICLE_CLIP(x.desc, 200).replace(/\s+/g, " "), phrases = (Array.isArray(x.phrases) ? x.phrases : []).map(p => ARTICLE_CLIP(p, 80).replace(/\s+/g, " ")).filter(Boolean).slice(0, 4);
+    const related = [...new Set((Array.isArray(x.related) ? x.related : []).filter(i => typeof i === "string" && seriesById[i]))].slice(0, 4);
+    out.push({ id: x.id, title, kind: x.kind === "article" ? "article" : "fatwa", ...(ARTICLE_CLIP(x.q, 1500) ? { q: ARTICLE_CLIP(x.q, 1500) } : {}), body, ...(ARTICLE_CLIP(x.source, 400) ? { source: ARTICLE_CLIP(x.source, 400).replace(/\n/g, " ") } : {}), ...(hd ? { hd } : {}),
+      ...(/^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && !isNaN(new Date(x.date)) ? { date: String(x.date) } : {}), ...(desc ? { desc } : {}), ...(phrases.length ? { phrases } : {}), ...(related.length ? { related } : {}) });
   }
   return out;
 }

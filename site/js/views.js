@@ -332,18 +332,27 @@ export function notFoundPage() {
 const artKind = a => t(a.kind === "article" ? "art.article" : "art.fatwa");
 const excerpt = (a, n = 230) => { const x = (a.q || parseBody(a.body).filter(b => b.t === "p").map(b => b.text).join(" ")).replace(/\s+/g, " "); return x.length > n ? x.slice(0, n).replace(/\s+\S*$/, "") + "…" : x; };
 const artBlocks = text => parseBody(text).map(b => b.t === "quote" ? `<blockquote class="art-quote">${b.lines.map(l => `<p>${esc(l)}</p>`).join("")}</blockquote>` : b.t === "src" ? `<p class="art-srcline">${esc(b.text)}</p>` : b.t === "h" ? `<h3>${esc(b.text)}</h3>` : `<p>${esc(b.text)}</p>`).join("");
+const shareLinks = a => {
+  const url = SITE + href.article(a.id), text = `${a.title}\n${excerpt(a, 140)}`, e = encodeURIComponent;
+  return [["WhatsApp", `https://wa.me/?text=${e(text + "\n" + url)}`], ["Telegram", `https://t.me/share/url?url=${e(url)}&text=${e(text)}`], ["X", `https://twitter.com/intent/tweet?text=${e(a.title)}&url=${e(url)}`], ["Facebook", `https://www.facebook.com/sharer/sharer.php?u=${e(url)}`]];
+};
 function articlePage(id) {
   const a = articleById[id]; if (!a) return null;
   const c = crumbs([{ t: t("art.title"), h: href.articles() }, { t: a.title }]);
+  const rel = (a.related || []).map(i => seriesById[i]).filter(Boolean), url = SITE + href.article(a.id);
   const html = `${c.html}<article class="art"><header class="art-h"><span class="tag gold">${ic("file-text", 13)}${esc(artKind(a))}</span>${a.hd ? `<span class="art-date">${ldate(a)}</span>` : ""}<h1 class="page-h">${esc(a.title)}</h1></header>
     ${a.q ? `<aside class="art-q" aria-labelledby="aq-h"><h2 id="aq-h">${t("art.question")}</h2><p>${esc(a.q)}</p></aside>` : ""}
     <div class="art-body">${a.q ? `<h2>${t("art.answer")}</h2>` : ""}${artBlocks(a.body)}</div>
     ${a.source ? `<p class="art-src"><strong>${t("art.source")}:</strong> ${esc(a.source)}</p>` : ""}
-    <div class="art-tools" role="group" aria-label="${t("art.aria")}"><button type="button" class="btn sm" data-copy>${ic("link", 15)} ${t("art.copy")}</button><button type="button" class="btn sm" data-print>${ic("file-text", 15)} ${t("art.print")}</button><span class="muted" id="art-msg" role="status"></span></div></article>`;
+    <div class="art-tools" role="group" aria-label="${t("art.aria")}"><button type="button" class="btn sm" data-share hidden data-title="${esc(a.title)}" data-text="${esc(excerpt(a, 140))}">${ic("external-link", 15)} ${t("art.share")}</button>${shareLinks(a).map(([n, h]) => `<a class="btn sm" href="${esc(h)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t("art.shareOn", { to: n }))}">${n}</a>`).join("")}<button type="button" class="btn sm" data-copy>${ic("link", 15)} ${t("art.copy")}</button><button type="button" class="btn sm" data-print>${ic("file-text", 15)} ${t("art.print")}</button><span class="muted" id="art-msg" role="status"></span></div>
+    ${a.phrases && a.phrases.length ? `<p class="art-also">${t("art.also")} ${a.phrases.map(p => t("art.phrase", { t: esc(p) })).join(t("art.sep"))}</p>` : ""}
+    ${rel.length ? `<section class="art-more" aria-labelledby="am-h"><h2 id="am-h">${t("art.more")}</h2><ul>${rel.map(s => `<li><a href="${href.series(s.id)}">${esc(s.title)}</a>${s.description ? `<span>${esc(clip(s.description, 110))}</span>` : ""}</li>`).join("")}</ul></section>` : ""}</article>`;
   return mkPage({
-    nav: "", path: href.article(a.id), html, wire: { t: "article" }, ogType: "article",
-    title: withSite(a.title), description: clip(excerpt(a, 300), 160),
-    jsonld: [c.ld, { "@context": "https://schema.org", "@type": "Article", headline: a.title, url: SITE + href.article(a.id), inLanguage: getLang(), author: { "@type": "Person", name: t("brand.fullName") }, publisher: { "@type": "Organization", name: officialName(), url: SITE + href.home() } }],
+    nav: "", path: href.article(a.id), html, wire: { t: "article" }, ogType: "article", image: `${SITE}/og/article/${a.id}.png`,
+    title: withSite(a.title), description: clip(a.desc || excerpt(a, 300), 160),
+    jsonld: [c.ld, { "@context": "https://schema.org", "@type": "Article", headline: a.title, description: clip(a.desc || excerpt(a, 300), 200), url, mainEntityOfPage: url, inLanguage: getLang(), isAccessibleForFree: true,
+      image: `${SITE}/og/article/${a.id}.png`, ...(a.date ? { datePublished: a.date, dateModified: a.date } : {}), ...(a.phrases && a.phrases.length ? { keywords: a.phrases.join(t("art.sep")) } : {}),
+      author: { "@type": "Person", name: t("brand.fullName"), honorificPrefix: t("ld.honorific"), url: SITE + href.home() }, publisher: { "@type": "Organization", name: officialName(), url: SITE + href.home() } }],
   });
 }
 function articlesPage() {

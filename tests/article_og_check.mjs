@@ -1,0 +1,24 @@
+/* scripts/make_article_og.mjs: draws 1200x630 PNGs, skips what did not change, removes pictures of unpublished articles. Needs Playwright + Chromium. */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+let bad = 0;
+const check = (n, c, x = "") => { if (!c) bad++; console.log(`${c ? "ok  " : "FAIL"} ${n}${c ? "" : "  " + String(x).slice(0, 300)}`); };
+const d = fs.mkdtempSync(path.join(os.tmpdir(), "ogc-")); fs.mkdirSync(path.join(d, "data"), { recursive: true }); fs.cpSync("site/fonts", path.join(d, "fonts"), { recursive: true });
+const write = list => fs.writeFileSync(path.join(d, "data", "articles.json"), JSON.stringify({ articles: list }));
+const run = () => execFileSync("node", ["scripts/make_article_og.mjs", "--site", d], { encoding: "utf8" });
+const A = { id: "og-one", title: "فتوى فضيلة الشيخ في مسألة طويلة العنوان جدًا لاختبار تصغير الخط تلقائيًا حتى يتسع العنوان كله داخل الإطار دون أن يخرج منه", kind: "fatwa" }, B = { id: "og-two", title: "مقال قصير", kind: "article" };
+write([A, B]);
+let out = run();
+const png = id => path.join(d, "og", "article", id + ".png"), size = f => { const b = fs.readFileSync(f); return b.readUInt32BE(16) + "x" + b.readUInt32BE(20); };
+check("draws both pictures as 1200x630 PNGs", out.includes("drew og-one") && out.includes("drew og-two") && size(png("og-one")) === "1200x630" && size(png("og-two")) === "1200x630", out);
+const t0 = fs.statSync(png("og-one")).mtimeMs; out = run();
+check("a second run redraws nothing", out.includes("up to date") && fs.statSync(png("og-one")).mtimeMs === t0, out);
+write([A, { ...B, title: "عنوان جديد" }]); out = run();
+check("a changed title redraws only that picture", out.includes("drew og-two") && !out.includes("drew og-one"), out);
+write([A]); run();
+check("an unpublished article loses its picture; the other stays", !fs.existsSync(png("og-two")) && fs.existsSync(png("og-one")) && !JSON.parse(fs.readFileSync(path.join(d, "og", "article", "manifest.json"), "utf8"))["og-two"]);
+check("no articles.json: nothing to do, no error", (fs.rmSync(path.join(d, "data", "articles.json")), run().includes("nothing to draw")));
+console.log(bad ? `${bad} FAILED` : "all share-picture checks passed");
+process.exit(bad ? 1 : 0);

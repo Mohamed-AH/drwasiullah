@@ -9,7 +9,7 @@ import { esc, layout } from "./html.mjs";
 const clean = (s, n) => String(s ?? "").replace(/[\u0000-\u001f\u007f‎‏‪-‮⁦-⁩]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 const text = (s, n) => String(s ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f‎‏‪-‮⁦-⁩]/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, n);
 const KINDS = { fatwa: "فتوى", article: "مقال" }, STATUSES = { draft: "مسودة", published: "منشور", hidden: "مخفي" };
-export const LIMITS = { title: 200, q: 1500, body: 20000, source: 400 };
+export const LIMITS = { title: 200, q: 1500, body: 20000, source: 400, desc: 200, phrase: 80 };
 
 export async function loadArticles(db) {
   const r = await db.prepare("SELECT data FROM docs WHERE name = 'articles'").first();
@@ -32,10 +32,13 @@ export async function saveArticle(f, env, user, redirect) {
     if (!m || +m[1] < 1300 || +m[1] > 1600 || !hijriToGregorian(+m[1], +m[2], +m[3])) return back("bad_date", "err", old);
     hd = `${+m[1]}-${+m[2]}-${+m[3]}`;
   }
+  const desc = clean(f.get("desc"), LIMITS.desc), phrases = String(f.get("phrases") ?? "").split("\n").map(x => clean(x, LIMITS.phrase)).filter(Boolean).slice(0, 4);
+  const known = new Set((await db.prepare("SELECT id FROM series").all()).results.map(r => r.id)), related = [...new Set(f.getAll("related").map(String).filter(i => known.has(i)))].slice(0, 4);
+  const date = hd ? hijriToGregorian(+hd.split("-")[0], +hd.split("-")[1], +hd.split("-")[2]) : "";           // Gregorian only for search engines (structured data); readers see Hijri
   const at = list.findIndex(a => a.id === id);
   if (!old && at >= 0) return back("id_used", "err", "");
   if (old && at < 0) return redirect("/articles", "unknown_lesson", "err");
-  const next = { id, title, kind, ...(q ? { q } : {}), body, ...(source ? { source } : {}), ...(hd ? { hd } : {}), status };
+  const next = { id, title, kind, ...(q ? { q } : {}), body, ...(source ? { source } : {}), ...(hd ? { hd } : {}), ...(date ? { date } : {}), ...(desc ? { desc } : {}), ...(phrases.length ? { phrases } : {}), ...(related.length ? { related } : {}), status };
   if (at >= 0 && JSON.stringify(list[at]) === JSON.stringify(next)) return back("nochange", "ok", id);
   const out = at >= 0 ? list.map((a, i) => i === at ? next : a) : [...list, next];
   await db.batch([put(db, out), auditStmt(db, user.email, at >= 0 ? "article.edit" : "article.add", "article", id, at >= 0 ? { title: list[at].title, status: list[at].status } : null, { title, kind, status })]);
@@ -53,6 +56,7 @@ ${list.length ? `<div class="scroll" tabindex="0" role="region" aria-label="ال
 
 export async function articleEditPage(db, user, id, flash) {            // id === null: a new one
   const { list, ver } = await loadArticles(db);
+  const allSeries = (await db.prepare("SELECT id, title FROM series WHERE status = 'published' ORDER BY sec, origin, pos").all()).results;
   let a = { title: "", kind: "fatwa", q: "", body: "", source: "", hd: "", status: "draft" };
   if (id) { a = list.find(x => x.id === id); if (!a) return null; }
   const opts = (o, sel) => Object.entries(o).map(([k, v]) => `<option value="${k}"${k === sel ? " selected" : ""}>${v}</option>`).join("");
@@ -64,6 +68,10 @@ ${id ? `<p>المعرّف: <span class="ltr">${esc(id)}</span></p>` : `<p><label
 <p><label>السؤال (اختياري؛ يظهر في إطار)<br><textarea name="q" rows="4" maxlength="${LIMITS.q}" class="wide">${esc(a.q ?? "")}</textarea></label></p>
 <p><label>النص / الجواب<br><textarea name="body" rows="18" required maxlength="${LIMITS.body}" class="wide">${esc(a.body)}</textarea></label></p>
 <p class="muted">التنسيق: كل سطر فقرة. السطر الذي يبدأ بـ <span class="ltr">&gt;</span> اقتباس (آية أو حديث أو أثر)، وتُضمّ الأسطر المتتالية في اقتباس واحد. السطر الذي بين قوسين مربعين <span class="ltr">[ ]</span> هو مصدر الاقتباس الذي قبله. والسطر الذي يبدأ بـ <span class="ltr">##</span> عنوان فرعي. لا شيء غير ذلك.</p>
+<details${a.desc || (a.phrases || []).length || (a.related || []).length ? " open" : ""}><summary>للبحث والمشاركة (اختياري)</summary>
+<p><label>وصف قصير لمحركات البحث وللمشاركة (حتى ${LIMITS.desc} حرفًا؛ إن تُرك فارغًا يؤخذ مطلع السؤال)<br><textarea name="desc" rows="2" maxlength="${LIMITS.desc}" class="wide">${esc(a.desc ?? "")}</textarea></label></p>
+<p><label>عبارات يبحث بها الناس عن المسألة (عبارة في كل سطر، حتى ٤؛ تظهر في سطر صغير أسفل المادة ولا تُحشى في النص)<br><textarea name="phrases" rows="4" maxlength="400" class="wide">${esc((a.phrases || []).join("\n"))}</textarea></label></p>
+<p>اقرأ أيضًا (سلاسل ذات صلة، حتى ٤):</p><div class="checks">${allSeries.map(o => `<label><input type="checkbox" name="related" value="${esc(o.id)}"${(a.related || []).includes(o.id) ? " checked" : ""}> ${esc(o.title)}</label>`).join("")}</div></details>
 <p><label>المصدر / ملاحظة (اختياري، يظهر أسفل المادة)<br><input name="source" class="wide" maxlength="${LIMITS.source}" value="${esc(a.source ?? "")}"></label></p>
 <p><button>حفظ</button> <a href="/articles">إلغاء</a></p></form>`;
   return layout({ title: id ? "تعديل مادة" : "مادة جديدة", user, path: "/articles", body, flash });
