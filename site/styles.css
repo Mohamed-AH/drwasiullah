@@ -516,3 +516,11 @@ li.slot-off .sw>a,li.slot-off .sw{text-decoration-color:var(--rubric)}
 .art-tools{margin:22px 0 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .feat-art .feat-d{font-size:18px;line-height:2}
 @media print{.top,.bottom,.foot,.crumb,.art-tools,.skip,#live-banner{display:none!important}.art{max-width:none}.art-q,.art-quote{background:none;break-inside:avoid}body{background:#fff}}
+.art-also{margin:18px 0 0;color:var(--ink-2);font-size:15px;line-height:1.9}
+.art-more{margin:34px 0 0;padding-top:18px;border-top:1px solid var(--rule)}
+.art-more h2{font-size:24px;margin:0 0 8px;color:var(--rubric)}
+.art-more ul{list-style:none;margin:0;padding:0}
+.art-more li{margin:0 0 10px}
+.art-more li a{font:600 18px var(--kufi)}
+.art-more li span{display:block;color:var(--ink-2);font-size:15px;line-height:1.8}
+.art-tools [hidden]{display:none}

@@ -13,7 +13,7 @@ const BODY = "فقرة أولى من الجواب\n> «قال أبو موسى: �
 check("menu entry and pages for editors and admins", (await html("/", E)).includes('href="/articles"') && (await get("/articles", E)).status === 200 && (await get("/articles/new")).status === 200);
 check("cross-site post refused; unknown id is 404", (await post("/articles/save", [["id", "x"]], A, { "sec-fetch-site": "cross-site" })).status === 403 && (await get("/articles/no-such")).status === 404);
 let pg = await html("/articles/new");
-const form = (o = {}) => [["ver", o.ver || ver(pg)], ["old", o.old ?? ""], ["id", o.id ?? "fatwa-test-one"], ["title", o.title ?? "فتوى فضيلة الشيخ المحدث وصي الله عباس حفظه الله في (اختبار)"], ["kind", o.kind ?? "fatwa"], ["status", o.status ?? "published"], ["hd", o.hd ?? ""], ["q", o.q ?? "ما رأيكم في كذا؟"], ["body", o.body ?? BODY], ["source", o.source ?? "وردت من فريق الشيخ"]];
+const form = (o = {}) => [["ver", o.ver || ver(pg)], ["old", o.old ?? ""], ["id", o.id ?? "fatwa-test-one"], ["title", o.title ?? "فتوى فضيلة الشيخ المحدث وصي الله عباس حفظه الله في (اختبار)"], ["kind", o.kind ?? "fatwa"], ["status", o.status ?? "published"], ["hd", o.hd ?? ""], ["q", o.q ?? "ما رأيكم في كذا؟"], ["body", o.body ?? BODY], ["source", o.source ?? "وردت من فريق الشيخ"], ["desc", o.desc ?? "وصف للبحث والمشاركة"], ["phrases", o.phrases ?? "حكم كذا\n\nرأي الشيخ في كذا"], ...(o.related ?? ["tadrib", "no-such-series"]).map(r => ["related", r])];
 check("page explains the three body markers", pg.includes("اقتباس") && pg.includes("مصدر"));
 check("missing title / bad id / bad status refused", loc(await post("/articles/save", form({ title: "" }))).includes("err=invalid") && loc(await post("/articles/save", form({ id: "Bad Id" }))).includes("err=invalid") && loc(await post("/articles/save", form({ status: "weird" }))).includes("err=invalid"));
 check("an impossible Hijri date is refused", loc(await post("/articles/save", form({ hd: "1448-6-31" }))).includes("err=bad_date"));
@@ -35,6 +35,10 @@ check("list shows both with kind and status", list.includes("عنوان معدّ
 let hp = await html("/home");
 check("home layout lists the article block with a chooser of published articles only", /name="farticle"/.test(hp) && hp.includes("عنوان معدّل") && !/<option value="draft-one"/.test(hp));
 const ids = [...hp.matchAll(/<input type="hidden" name="ids" value="([a-z]+)">/g)].map(m => m[1]);
+/* search / share fields */
+ed = await html("/articles/fatwa-test-one");
+check("edit form keeps description, phrases (one per line, empty lines dropped) and the ticked related series (unknown ids dropped)", ed.includes("وصف للبحث والمشاركة") && /حكم كذا\nرأي الشيخ في كذا/.test(ed) && /name="related" value="tadrib"[^>]*checked/.test(ed) && !ed.includes("no-such-series"), ed.slice(ed.indexOf("للبحث"), ed.indexOf("للبحث") + 500));
+check("a related series from the list is offered", /name="related" value="muslim"/.test(ed) || /name="related" value="tadrib"/.test(ed));
 const hform = (article) => { const p = [["ver", ver(hp)], ["move", ""]]; for (const id of ids) { p.push(["ids", id]); if (id === "article") { p.push(["on_article", "1"], ["farticle", article]); continue; } if (id !== "featured") p.push(["on_" + id, "1"]); if (id === "shelf") p.push(["count_shelf", "10"]); if (id === "latest") p.push(["count_latest", "8"]); } return p; };
 check("choosing a draft or unknown article stores nothing", loc(await post("/home/save", hform("draft-one"))).includes("ok=home_saved") && /name="farticle"/.test(await html("/home")) && !/<option value="draft-one" selected/.test(await html("/home")));
 hp = await html("/home");

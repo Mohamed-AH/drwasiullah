@@ -77,6 +77,9 @@ const write = (rel, html) => { const f = path.join(OUT, rel); fs.mkdirSync(path.
 const MEDIA = readJSON("data/media.json", true);
 write("data/library.json", JSON.stringify(applyMedia(LIB, MEDIA)));   // the one library file browsers load: all sources merged, mirrored links applied
 write("catalogue.json", JSON.stringify(CAT));
+if (state.articles.length) {   // every article has a share picture: a generated one (scripts/make_article_og.mjs, run by Publish) or the site's default
+  for (const a of state.articles) { const f = path.join(OUT, "og", "article", a.id + ".png"); if (!fs.existsSync(f)) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.copyFileSync(path.join(SRC, "og", "default.png"), f); } }
+}
 if (state.articles.length) write("data/articles.json", JSON.stringify({ articles: state.articles }));   // the browser loads it only when the build links /articles/                           // the one catalogue file browsers load: the editors' patches applied
 
 /* routes */

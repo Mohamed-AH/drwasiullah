@@ -128,7 +128,8 @@ function wire(p, byNavigation) {
 
 // An article page: copy the link, print.
 function wireArticle() {
-  const msg = app.querySelector("#art-msg");
+  const msg = app.querySelector("#art-msg"), sh = app.querySelector("[data-share]");
+  if (sh && navigator.share) { sh.hidden = false; sh.addEventListener("click", () => navigator.share({ title: sh.dataset.title, text: sh.dataset.text, url: location.origin + location.pathname }).catch(() => {})); }   // the phone's own share sheet (WhatsApp, Telegram, …); no third-party script
   app.querySelector("[data-print]")?.addEventListener("click", () => window.print());
   app.querySelector("[data-copy]")?.addEventListener("click", () => {
     const url = location.origin + location.pathname, done = () => { if (msg) { msg.textContent = t("art.copied"); setTimeout(() => { msg.textContent = ""; }, 2500); } };
