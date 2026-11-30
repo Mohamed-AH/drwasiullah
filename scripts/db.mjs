@@ -142,7 +142,11 @@ export function exportFiles(db, outDir, { all = false, only = null } = {}) {
     } else if (f.map) obj = Object.fromEntries(get("SELECT src, data FROM media ORDER BY pos").map(r => [r.src, JSON.parse(r.data)]));
     else if (f.doc) {
       obj = docs[f.doc];
-      if (f.published && !all) obj = { ...obj, articles: (obj.articles || []).filter(a => (a.status ?? "published") === "published").map(({ status, ...rest }) => rest) };
+      if (f.published && !all) obj = { ...obj, articles: (obj.articles || []).filter(a => (a.status ?? "published") === "published").map(({ status, translations, ...rest }) => {
+        const en = translations && translations.en, live = en && (en.status ?? "published") === "published" && (en.reviewed ?? true) === true;   // a translation ships only when published AND approved by the team
+        if (!live) return rest;
+        const { status: _s, reviewed: _r, ...text } = en; return { ...rest, translations: { en: text } };
+      }) };
     }
     else {
       const meta = f.meta ? docs[f.meta] : {};

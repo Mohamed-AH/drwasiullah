@@ -566,3 +566,6 @@ li.slot-off .sw>a,li.slot-off .sw{text-decoration-color:var(--rubric)}
 .sh-facebook:hover,.sh-facebook:focus-visible{background:#0866ff}
 .sh-x:hover,.sh-x:focus-visible,.sh-native:hover,.sh-native:focus-visible{background:var(--ink);color:var(--paper)}
 @media (prefers-reduced-motion:reduce){.sh{transition:none}.sh:hover{transform:none}}
+.art-lang{display:inline-flex;align-items:center;gap:6px;margin-inline-start:12px;padding:2px 12px;border:1px solid var(--rule);background:var(--paper-2);color:var(--ink);font:600 14px var(--kufi);text-decoration:none;border-radius:2px}
+.art-lang:hover,.art-lang:focus-visible{border-color:var(--gold);color:var(--rubric)}
+.art-lang .ic{color:var(--gold)}
