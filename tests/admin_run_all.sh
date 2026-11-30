@@ -5,7 +5,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 P=$(mktemp -d); A=$P/audio; mkdir -p "$A"; PORT=${PORT:-8791}; W="-c admin/wrangler.jsonc --local --persist-to $P"
 node --no-warnings tests/admin_auth.mjs | grep -E "FAIL|passed|!!"
-node --no-warnings scripts/db.mjs seed --out "$P/seed.sql" >/dev/null
+# seed from the data files WITHOUT the portal-written home layout / articles (the live repo has the owner's real ones, and the tests start from the default layout)
+mkdir -p "$P/seedsite"; cp site/catalogue.json "$P/seedsite/"; cp -r site/data "$P/seedsite/data"; rm -f "$P/seedsite/data/home.json" "$P/seedsite/data/articles.json"
+node --no-warnings scripts/db.mjs seed --site "$P/seedsite" --out "$P/seed.sql" >/dev/null
 npx --yes wrangler@4 d1 migrations apply drwasiullah $W >/dev/null 2>&1
 npx wrangler@4 d1 execute drwasiullah $W --file "$P/seed.sql" >/dev/null 2>&1
 npx wrangler@4 d1 execute drwasiullah $W --command "insert into users(email,role) values ('boss@example.com','admin'),('ed@example.com','editor'),('off@example.com','editor')" >/dev/null 2>&1
@@ -37,8 +39,8 @@ BASE=http://localhost:$PORT SHOT=${SHOT:-} SHOTNAME=reports PAGES="/reports,/rep
 
 
 # the chain steps below overwrite these tracked data files temporarily: keep copies and put them back on exit
-KEEP=$(mktemp -d); for f in overrides order schedule home library; do [ -f "site/data/$f.json" ] && cp "site/data/$f.json" "$KEEP/$f.json"; done
-restore() { for f in overrides order schedule home library; do if [ -f "$KEEP/$f.json" ]; then cp "$KEEP/$f.json" "site/data/$f.json"; else rm -f "site/data/$f.json"; fi; done; kill -- -$PID 2>/dev/null || true; }
+KEEP=$(mktemp -d); for f in overrides order schedule home library articles; do [ -f "site/data/$f.json" ] && cp "site/data/$f.json" "$KEEP/$f.json"; done
+restore() { for f in overrides order schedule home library articles; do if [ -f "$KEEP/$f.json" ]; then cp "$KEEP/$f.json" "site/data/$f.json"; else rm -f "site/data/$f.json"; fi; done; kill -- -$PID 2>/dev/null || true; }
 trap restore EXIT
 # --- chain: patches saved in the portal -> overrides.json (Publish) -> build; and the daily mirror must leave the patches alone ---
 DB=$(ls "$P"/v3/d1/miniflare-D1DatabaseObject/*.sqlite | head -1)
@@ -95,7 +97,7 @@ node scripts/build.mjs | tail -1
 node -e '
 const fs = require("fs"), o = JSON.parse(fs.readFileSync(process.argv[1] + "/pub/data/home.json", "utf8")), h = fs.readFileSync("dist/index.html", "utf8");
 const at = s => h.indexOf(s), cards = (h.match(/<article class="card/g) || []).length;
-const ok = o.blocks.map(b => b.id).join() === "featured,latest,schedule,about,sections,shelf,news" && o.blocks[6].on === false && o.blocks[0].on === true && !!o.blocks[0].series && h.includes("class=\"feat\"") && !h.includes("id=\"live-news\"")
+const ok = o.blocks.map(b => b.id).join() === "featured,article,latest,schedule,about,sections,shelf,news" && o.blocks[7].on === false && o.blocks[1].on === false && o.blocks[0].on === true && !!o.blocks[0].series && h.includes("class=\"feat\"") && !h.includes("id=\"live-news\"")
   && at("أحدث المواد") > 0 && at("أحدث المواد") < at("جدول الدروس الأسبوعي") && at("رفّ مختار") > at("الأقسام") && !h.includes("خزانة الكتب</h2>")
   && h.includes("id=\"live-banner\" aria-live=\"polite\" data-home") && fs.existsSync("dist/data/home.json") && (h.match(/<a class="spine/g) || []).length === 5;
 console.log(ok ? "ok   home layout -> home.json -> built home page (order, hidden block, custom heading, sizes) and shipped for the client" : "FAIL home chain: " + JSON.stringify(o).slice(0, 400) + " cards=" + cards); process.exit(ok ? 0 : 1)' "$P"
@@ -107,6 +109,7 @@ BASE=http://localhost:$PORT node tests/reports_chain.mjs "$P/pub" | grep -E "FAI
 
 # --- «إضافة من يوتيوب» (runs last: it leaves a new series behind) and the chain: portal -> library.json (Publish) -> the built series page honours keepTitle / related / pin ---
 BASE=http://localhost:$PORT node tests/admin_youtube.mjs | grep -E "FAIL|passed|!!"
+BASE=http://localhost:$PORT node tests/admin_articles.mjs | grep -E "FAIL|passed|!!"
 npx wrangler@4 d1 execute drwasiullah $W --command "delete from lessons where id like 'rpt-%'; delete from series where id like 'rpt-%'" >/dev/null 2>&1   # the reports fixtures have no audio file: they cannot be built into a site
 node --no-warnings scripts/db.mjs export --db "$DB" --out "$P/pub" --only data/library.json >/dev/null
 cp "$P/pub/data/library.json" site/data/library.json
@@ -117,3 +120,15 @@ const page = fs.readFileSync("dist/series/tawheed-test/index.html", "utf8"), les
 const ok = s && s.keepTitle === true && s.pin === true && s.related.join() === "tadrib" && ls.length === 5 && ls.every(l => l.kind === "video" && /^\d{4}-\d{2}-\d{2}$/.test(l.date) && l.duration === 3720)
   && page.includes("باب فضل التوحيد") && !page.includes("المجلس الأول —") && /class="related"[^>]*>[^<]*<a href="\/series\/tadrib\/"/.test(page) && /class="related"[^>]*>[^<]*<a href="\/series\/tawheed-test\/"/.test(tad) && lesson.includes("المجلس");
 console.log(ok ? "ok   YouTube add -> library.json -> built site: topic titles kept, numbers, Hijri dates, \"see also\" from both sides" : "FAIL youtube chain: " + JSON.stringify(s) + " " + ls.length); process.exit(ok ? 0 : 1)'
+
+# --- chain: articles saved in the portal -> articles.json (Publish: published only, no `status`) -> built article page, list page and home card; the draft never leaves the database ---
+node --no-warnings scripts/db.mjs export --db "$DB" --out "$P/pub" --only data/articles.json,data/home.json >/dev/null
+cp "$P/pub/data/articles.json" site/data/articles.json; cp "$P/pub/data/home.json" site/data/home.json
+node scripts/build.mjs | tail -1
+node -e '
+const fs = require("fs"), o = JSON.parse(fs.readFileSync(process.argv[1] + "/pub/data/articles.json", "utf8")), all = JSON.parse(fs.readFileSync("site/data/articles.json", "utf8"));
+const a = o.articles[0], page = fs.readFileSync("dist/article/fatwa-test-one/index.html", "utf8"), home = fs.readFileSync("dist/index.html", "utf8"), list = fs.readFileSync("dist/articles/index.html", "utf8");
+const ok = o.articles.length === 1 && a.id === "fatwa-test-one" && !("status" in a) && a.hd === "1448-6-12" && !fs.existsSync("dist/article/draft-one/index.html") && !JSON.stringify(o).includes("مسودة")
+  && page.includes("art-quote") && page.includes("art-srcline") && page.includes("عنوان معدّل") && list.includes("/article/fatwa-test-one/") && !list.includes("draft-one") && home.includes("feat-art") && home.includes("/article/fatwa-test-one/") && fs.existsSync("dist/data/articles.json");
+console.log(ok ? "ok   articles -> articles.json (published only) -> built article page, list page and home card" : "FAIL articles chain: " + JSON.stringify(o).slice(0, 300)); process.exit(ok ? 0 : 1)' "$P"
+rm -f site/data/articles.json

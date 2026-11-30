@@ -167,7 +167,7 @@ h1,h2,h3{font-family:var(--disp);font-weight:700;line-height:1.4;margin:0}
 
 .scard{padding:22px 24px;gap:10px}
 .scard::after{content:"";position:absolute;inset-inline-start:0;top:14px;bottom:14px;width:4px;background:var(--rubric)}
-.scard h3{font-size:28px;line-height:1.5}
+.scard h3,.scard h2{font-size:28px;line-height:1.5}
 .scard p{margin:0;color:var(--ink-2);font-size:16px;line-height:1.8}
 
 /* ───────── Lists = table of contents as a table of contents ───────── */
@@ -256,7 +256,7 @@ h1,h2,h3{font-family:var(--disp);font-weight:700;line-height:1.4;margin:0}
   .spine{--w:84px!important}
   .row{padding:10px 8px;margin-inline:6px}
   .sect{padding-inline:14px}
-  .scard h3{font-size:23px}
+  .scard h3,.scard h2{font-size:23px}
   .title-page .spine{display:none}
   .tiles{grid-template-columns:1fr}
   .title-page{gap:16px}
@@ -492,3 +492,23 @@ li.slot-off .sw>a,li.slot-off .sw{text-decoration-color:var(--rubric)}
 .feat-go{margin:0;display:flex;gap:10px;flex-wrap:wrap}
 .related{margin:0 0 14px;color:var(--ink-2);font-size:16px}
 .related a{font-weight:600}
+
+/* articles and fatwas: a reading page (about 65 characters wide), the question in a frame, hadith and athar as quotes with their source line */
+.art{max-width:720px;margin:0 auto}
+.art-h{margin:6px 0 22px}
+.art-h .tag{margin-inline-end:10px}
+.art-date{font:400 14px var(--kufi);color:var(--ink-2)}
+.art-h .page-h{font-size:clamp(26px,4.2vw,44px);line-height:1.5;margin-top:12px}
+.art-q{margin:0 0 26px;padding:16px 22px;background:var(--paper-2);border:1px solid var(--rule);border-inline-start:4px solid var(--rubric)}
+.art-q h2,.art-body>h2{font-size:21px;margin:0 0 6px;color:var(--rubric)}
+.art-q p{margin:0;font-size:19px;line-height:2.05}
+.art-body p{font-size:20px;line-height:2.15;margin:0 0 14px}
+.art-body h3{font-size:22px;margin:26px 0 8px}
+.art-quote{margin:18px 0 6px;padding:14px 22px;background:var(--paper-2);border:1px solid var(--rule);border-inline-start:4px solid var(--gold)}
+.art-quote p{font-size:18px;line-height:2.1;margin:0 0 8px;color:var(--ink)}
+.art-quote p:last-child{margin-bottom:0}
+.art-srcline{margin:0 0 20px!important;font-size:15px!important;line-height:1.8!important;color:var(--ink-2);padding-inline-start:26px}
+.art-src{margin:26px 0 0;padding-top:14px;border-top:1px solid var(--rule);color:var(--ink-2);font-size:16px}
+.art-tools{margin:22px 0 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.feat-art .feat-d{font-size:18px;line-height:2}
+@media print{.top,.bottom,.foot,.crumb,.art-tools,.skip,#live-banner{display:none!important}.art{max-width:none}.art-q,.art-quote{background:none;break-inside:avoid}body{background:#fff}}

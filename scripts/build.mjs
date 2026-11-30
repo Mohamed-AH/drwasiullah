@@ -16,7 +16,7 @@ const t0 = Date.now();
 const LIB0 = mergeLibraries(readJSON("data/library.json", true), readJSON("data/makkah.json", true), readJSON("data/haram.json", true));   // library.json + lessons imported from makkahscholars.org
 const CAT0 = applyOverrides(readJSON("catalogue.json"), readJSON("data/overrides.json", true));   // the YouTube catalogue + the editors' patches (admin portal)
 const { cat: CAT, lib: LIB } = applyOrder(CAT0, LIB0, readJSON("data/order.json", true));         // + the editors' saved display order of series (admin portal)
-init(CAT, LIB, readJSON("data/bio.json", true), readJSON("data/media.json", true), readJSON("data/schedule.json", true), readJSON("data/home.json", true));
+init(CAT, LIB, readJSON("data/bio.json", true), readJSON("data/media.json", true), readJSON("data/schedule.json", true), readJSON("data/home.json", true), readJSON("data/articles.json", true));
 const DB = state.DB;
 { // two series (or lessons) with the same id would silently merge or duplicate: refuse to build
   const dup = (xs, what) => { const seen = new Set(); for (const x of xs) { if (seen.has(x.id)) { console.error(`!! duplicate ${what} id: ${x.id}`); process.exit(1); } seen.add(x.id); } };
@@ -76,14 +76,16 @@ const render = p => { setLang(p.lang); return fill(shell, { LANG: p.lang, DIR: L
 const write = (rel, html) => { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
 const MEDIA = readJSON("data/media.json", true);
 write("data/library.json", JSON.stringify(applyMedia(LIB, MEDIA)));   // the one library file browsers load: all sources merged, mirrored links applied
-write("catalogue.json", JSON.stringify(CAT));                           // the one catalogue file browsers load: the editors' patches applied
+write("catalogue.json", JSON.stringify(CAT));
+if (state.articles.length) write("data/articles.json", JSON.stringify({ articles: state.articles }));   // the browser loads it only when the build links /articles/                           // the one catalogue file browsers load: the editors' patches applied
 
 /* routes */
 const routes = ["/", "/library/", "/search/"];
 if (DB.books.length) routes.push("/books/");
 if (state.bio) routes.push("/about/");
 if (state.schedule) routes.push("/schedule/");
-routes.push("/news/");                                   // announcements: filled in the browser from /api/live
+routes.push("/news/");
+if (state.articles.length) { routes.push("/articles/"); for (const a of state.articles) routes.push(href.article(a.id)); }                                   // announcements: filled in the browser from /api/live
 for (const s of SECTIONS) if (s.id !== "books" && !isFlat(s.id) && DB.series.some(x => x.sec === s.id)) routes.push(`/section/${s.id}/`);
 for (const s of DB.series) routes.push(href.series(s.id));
 for (const l of DB.lessons) routes.push(href.lesson(l.id));

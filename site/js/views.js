@@ -3,7 +3,7 @@
 import {
   SITE, NAME, NAME_FULL, OFFICIAL_PRE, FULL_NAME, ROLE, OFFICIAL_NAME, YT_CHANNEL, WP_SITE, SECTIONS, SPINE, SPINE_PALETTE, SPINE_H, PAGE, MAXQ,
   state, WEEKDAYS, byId, seriesById, secById, ic, esc, fmtNum, fmtYear, ldate, dur, isoDur, hours, dg, cleanQuery, oneOf, safeUrl, safeYt, safeLang, safeDecode, jsonLd,
-  kindIcon, useLabel, label, mainTitle, fullTitle, secOfSeries, secOfLesson, seriesOrder, lang, isUrdu, thumb, STAR, match, sectionCount, visible, isFlat, seriesIn, href, fmtDate,
+  kindIcon, useLabel, label, mainTitle, fullTitle, secOfSeries, secOfLesson, seriesOrder, articleById, parseBody, lang, isUrdu, thumb, STAR, match, sectionCount, visible, isFlat, seriesIn, href, fmtDate,
   t, getLang, setLang, langPrefix, splitLang, LANGS, LANG_META, sectionName, bookTitle, groupName, phrase, markArabicDoc,
 } from "./core.js";
 
@@ -100,8 +100,15 @@ function home() {
       <div class="list">${ls.map((l, i) => row(l, { noSection: true, i })).join("")}</div>
       <p class="feat-go"><a class="btn" href="${href.lesson(a.id)}">${ic("play", 16)} ${t("feat.start")}</a> <a class="btn ghost" href="${href.series(s.id)}">${t("feat.open")} ${ic("chevron-left", 16)}</a></p></section>`;
   };
+  const artCard = () => {
+    const a = cfg.article.article && articleById[cfg.article.article]; if (!a) return "";
+    return `<section class="feat feat-art" aria-labelledby="fa-h"><p class="feat-k">${ic("file-text", 15)} ${hd("article", t("home.articleName"))}</p>
+      <h2 id="fa-h"><a href="${href.article(a.id)}">${esc(a.title)}</a></h2>
+      <p class="feat-d">${esc(excerpt(a))}</p>${a.hd ? `<p class="feat-m">${esc(artKind(a))} · ${ldate(a)}</p>` : ""}
+      <p class="feat-go"><a class="btn" href="${href.article(a.id)}">${ic("book-open", 16)} ${t(a.kind === "article" ? "art.readArticle" : "art.readFatwa")}</a> <a class="btn ghost" href="${href.articles()}">${t("art.all")} ${ic("chevron-left", 16)}</a></p></section>`;
+  };
   const block = {
-    featured: feat,
+    featured: feat, article: artCard,
     news: () => `<section class="news" id="live-news" aria-labelledby="nw-h" hidden><div class="sec"><h2 id="nw-h">${hd("news", t("home.news"))}</h2><a href="${href.news()}">${t("home.allNews")} ${ic("chevron-left", 15)}</a></div><div class="news-list"></div></section>`,
     schedule: () => state.schedule ? `<section class="sched sched-home" aria-labelledby="sc-h"><div class="sec"><h2 id="sc-h">${hd("schedule", t("home.schedule"))}</h2><a href="${href.schedule()}">${t("home.fullSchedule")} ${ic("chevron-left", 15)}</a></div>${liveBanner(state.schedule)}${scheduleDays(state.schedule)}<p class="sched-note">${t("home.schedNote")}</p></section>` : "",
     about: () => bio ? `<section class="about-teaser" aria-labelledby="ab-h"><h2 id="ab-h">${hd("about", t("home.about"))}</h2>${bio.summary ? `<p>${esc(bio.summary)}</p>` : ""}<a class="btn" href="${href.about()}">${t("home.readMore")} ${ic("chevron-left", 16)}</a></section>` : "",
@@ -321,6 +328,32 @@ export function notFoundPage() {
 }
 
 /* ───────── Announcements (filled in the browser from /api/live: they change without a rebuild) ───────── */
+/* ───────── Articles and fatwas ───────── */
+const artKind = a => t(a.kind === "article" ? "art.article" : "art.fatwa");
+const excerpt = (a, n = 230) => { const x = (a.q || parseBody(a.body).filter(b => b.t === "p").map(b => b.text).join(" ")).replace(/\s+/g, " "); return x.length > n ? x.slice(0, n).replace(/\s+\S*$/, "") + "…" : x; };
+const artBlocks = text => parseBody(text).map(b => b.t === "quote" ? `<blockquote class="art-quote">${b.lines.map(l => `<p>${esc(l)}</p>`).join("")}</blockquote>` : b.t === "src" ? `<p class="art-srcline">${esc(b.text)}</p>` : b.t === "h" ? `<h3>${esc(b.text)}</h3>` : `<p>${esc(b.text)}</p>`).join("");
+function articlePage(id) {
+  const a = articleById[id]; if (!a) return null;
+  const c = crumbs([{ t: t("art.title"), h: href.articles() }, { t: a.title }]);
+  const html = `${c.html}<article class="art"><header class="art-h"><span class="tag gold">${ic("file-text", 13)}${esc(artKind(a))}</span>${a.hd ? `<span class="art-date">${ldate(a)}</span>` : ""}<h1 class="page-h">${esc(a.title)}</h1></header>
+    ${a.q ? `<aside class="art-q" aria-labelledby="aq-h"><h2 id="aq-h">${t("art.question")}</h2><p>${esc(a.q)}</p></aside>` : ""}
+    <div class="art-body">${a.q ? `<h2>${t("art.answer")}</h2>` : ""}${artBlocks(a.body)}</div>
+    ${a.source ? `<p class="art-src"><strong>${t("art.source")}:</strong> ${esc(a.source)}</p>` : ""}
+    <div class="art-tools" role="group" aria-label="${t("art.aria")}"><button type="button" class="btn sm" data-copy>${ic("link", 15)} ${t("art.copy")}</button><button type="button" class="btn sm" data-print>${ic("file-text", 15)} ${t("art.print")}</button><span class="muted" id="art-msg" role="status"></span></div></article>`;
+  return mkPage({
+    nav: "", path: href.article(a.id), html, wire: { t: "article" }, ogType: "article",
+    title: withSite(a.title), description: clip(excerpt(a, 300), 160),
+    jsonld: [c.ld, { "@context": "https://schema.org", "@type": "Article", headline: a.title, url: SITE + href.article(a.id), inLanguage: getLang(), author: { "@type": "Person", name: t("brand.fullName") }, publisher: { "@type": "Organization", name: officialName(), url: SITE + href.home() } }],
+  });
+}
+function articlesPage() {
+  if (!state.articles.length) return null;
+  const c = crumbs([{ t: t("art.title") }]);
+  const html = `${c.html}<div class="title-page"><span class="tile-ic big">${ic("file-text", 34)}</span><div><h1 class="page-h">${t("art.title")}</h1><p class="lede">${t("art.lede")}</p></div></div>
+    <div class="grid">${state.articles.map(a => `<a class="card scard" href="${href.article(a.id)}"><h2>${esc(a.title)}</h2><p>${esc(excerpt(a, 180))}</p><div class="meta"><span class="tag gold">${esc(artKind(a))}</span>${a.hd ? `<span class="tag plain">${ldate(a)}</span>` : ""}</div></a>`).join("")}</div>`;
+  return mkPage({ nav: "", path: href.articles(), html, title: withSite(t("art.title")), description: t("art.metaDesc"), jsonld: [c.ld] });
+}
+
 function newsPage() {
   const c = crumbs([{ t: t("news.title") }]);
   const html = `${c.html}<div class="sched"><header><h1 class="page-h">${t("news.title")}</h1><p class="lede">${t("news.lede")}</p></header>
@@ -360,6 +393,8 @@ export function resolve(pathname, params = new URLSearchParams()) {
   else if (segs.length === 1 && a === "about") p = aboutPage();
   else if (segs.length === 1 && a === "schedule") p = schedulePage();
   else if (segs.length === 1 && a === "news") p = newsPage();
+  else if (segs.length === 1 && a === "articles") p = articlesPage();
+  else if (segs.length === 2 && a === "article") p = articlePage(b);
   else if (segs.length === 1 && a === "search") p = searchPage(params);
   else if (segs.length === 2 && a === "section") p = sectionPage(b);
   else if (segs.length === 2 && a === "series") p = seriesPage(b);
@@ -407,7 +442,7 @@ export function chromeBottom(nav) {
     <a class="bn" href="#" role="button" data-nav="more" id="bn-more"><span class="bn-i">${ic("menu", 22)}</span><span>${t("nav.more")}</span></a></nav>`;
 }
 export const footer = (path = "/") => `<footer class="foot"><div class="wrap">
-  <p class="foot-official">${t("foot.official", { name: esc(officialName()), role: esc(t("brand.role")) })}${[state.bio && `<a href="${href.about()}">${t("home.about")}</a>`, state.schedule && `<a href="${href.schedule()}">${t("sched.crumb")}</a>`, `<a href="${href.news()}">${t("news.title")}</a>`].filter(Boolean).map(x => " " + x).join(" ·")}</p>
+  <p class="foot-official">${t("foot.official", { name: esc(officialName()), role: esc(t("brand.role")) })}${[state.bio && `<a href="${href.about()}">${t("home.about")}</a>`, state.schedule && `<a href="${href.schedule()}">${t("sched.crumb")}</a>`, state.articles.length && `<a href="${href.articles()}">${t("art.title")}</a>`, `<a href="${href.news()}">${t("news.title")}</a>`].filter(Boolean).map(x => " " + x).join(" ·")}</p>
   <p>${t("foot.sources", { yt: YT_CHANNEL, wp: WP_SITE })}</p>
   <p>${t("foot.updated", { date: fmtDate(state.DB.updated) })}</p>${switcher(path, "in-foot")}</div></footer>`;
 

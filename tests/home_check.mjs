@@ -11,9 +11,9 @@ const ids = h => h.blocks.map(b => b.id).join(",");
 const DEFAULT = HOME_BLOCKS.map(b => b.id).join(",");
 
 init(cat, lib, null, null, null, null);
-check("no file -> default order, all visible, default sizes", ids(state.home) === DEFAULT && state.home.blocks.every(b => b.on === (b.id !== "featured")) && state.home.blocks.find(b => b.id === "shelf").count === 10 && state.home.blocks.find(b => b.id === "latest").count === 8 && !state.homeCustom);
+check("no file -> default order, all visible, default sizes", ids(state.home) === DEFAULT && state.home.blocks.every(b => b.on === !["featured", "article"].includes(b.id)) && state.home.blocks.find(b => b.id === "shelf").count === 10 && state.home.blocks.find(b => b.id === "latest").count === 8 && !state.homeCustom);
 const g = cleanHome({ blocks: [{ id: "latest", on: false, title: "  <b>x</b>‮\u0000  y  ", count: "99" }, { id: "latest" }, { id: "bogus" }, null, "str", { id: "shelf", count: 1, series: [sid, sid, "nope", 5, null] }] });
-check("order kept, duplicates/unknown/garbage dropped, missing blocks appended", ids(g) === "latest,shelf,featured,news,schedule,about,sections", ids(g));
+check("order kept, duplicates/unknown/garbage dropped, missing blocks appended", ids(g) === "latest,shelf,featured,article,news,schedule,about,sections", ids(g));
 const L = g.blocks[0], S = g.blocks[1];
 check("visibility + count clamp + title cleaned (controls and bidi stripped, spaces collapsed, capped)", L.on === false && L.count === 24 && L.title === "<b>x</b> y", JSON.stringify(L));
 check("shelf: count clamped up, series de-duplicated and filtered to real ones", S.count === 3 && JSON.stringify(S.series) === JSON.stringify([sid]), JSON.stringify(S));

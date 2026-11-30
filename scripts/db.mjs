@@ -28,6 +28,7 @@ const FILES = [
   { name: "data/schedule.json", doc: "schedule" },
   { name: "data/bio.json",      doc: "bio" },
   { name: "data/home.json",     doc: "home", optional: true },   // home page layout (phase 6); written by the portal, so it may not exist in the seed
+  { name: "data/articles.json", doc: "articles", optional: true, published: true },   // fatwas and articles (portal «الفتاوى والمقالات»): the doc keeps drafts, the file ships only the published ones (without `status`)
   { name: "data/order.json",     order: true },               // saved display order of series (phase 4c); table `series_order`
   { name: "data/overrides.json", overrides: true },          // editors' patches on the YouTube catalogue (phase 4b); table `overrides`
 ];
@@ -139,7 +140,10 @@ export function exportFiles(db, outDir, { all = false, only = null } = {}) {
       obj = { lessons: {}, series: {} };
       for (const r of get("SELECT kind, id, patch FROM overrides ORDER BY kind, id")) obj[r.kind === "lesson" ? "lessons" : "series"][r.id] = JSON.parse(r.patch);
     } else if (f.map) obj = Object.fromEntries(get("SELECT src, data FROM media ORDER BY pos").map(r => [r.src, JSON.parse(r.data)]));
-    else if (f.doc) obj = docs[f.doc];
+    else if (f.doc) {
+      obj = docs[f.doc];
+      if (f.published && !all) obj = { ...obj, articles: (obj.articles || []).filter(a => (a.status ?? "published") === "published").map(({ status, ...rest }) => rest) };
+    }
     else {
       const meta = f.meta ? docs[f.meta] : {};
       obj = {};

@@ -1,0 +1,70 @@
+/* «الفتاوى والمقالات»: fatwas and articles in the Sheikh's name, as received from his team. Stored as ONE D1 `docs` row `articles` ({ articles: [...] }, drafts included);
+   Publish exports the published ones to site/data/articles.json (scripts/db.mjs strips `status`). Same pattern as the home layout: optimistic `ver` of the whole row,
+   one audited batch per write, no HTML anywhere (the body is plain text with three markers, parsed on the site by parseBody() in core.js). */
+import { auditStmt } from "./audit.mjs";
+import { verOf } from "./content.mjs";
+import { hijriToGregorian } from "./hijri.mjs";
+import { esc, layout } from "./html.mjs";
+
+const clean = (s, n) => String(s ?? "").replace(/[\u0000-\u001f\u007f‎‏‪-‮⁦-⁩]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+const text = (s, n) => String(s ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f‎‏‪-‮⁦-⁩]/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, n);
+const KINDS = { fatwa: "فتوى", article: "مقال" }, STATUSES = { draft: "مسودة", published: "منشور", hidden: "مخفي" };
+export const LIMITS = { title: 200, q: 1500, body: 20000, source: 400 };
+
+export async function loadArticles(db) {
+  const r = await db.prepare("SELECT data FROM docs WHERE name = 'articles'").first();
+  let list = []; try { list = r ? JSON.parse(r.data).articles : []; } catch { /* corrupt: start empty */ }
+  return { list: Array.isArray(list) ? list : [], ver: await verOf(r ? r.data : "") };
+}
+const put = (db, list) => db.prepare("INSERT OR REPLACE INTO docs (name, data) VALUES ('articles', ?)").bind(JSON.stringify({ articles: list }));
+
+export async function saveArticle(f, env, user, redirect) {
+  const db = env.DB, { list, ver } = await loadArticles(db), old = String(f.get("old") ?? "");
+  const back = (code, kind, id) => redirect(id ? `/articles/${encodeURIComponent(id)}` : "/articles/new", code, kind);
+  if (String(f.get("ver") ?? "") !== ver) return back("conflict", "err", old);
+  const id = old || clean(f.get("id"), 60).toLowerCase(), title = clean(f.get("title"), LIMITS.title), body = text(f.get("body"), LIMITS.body);
+  const kind = f.get("kind") === "article" ? "article" : "fatwa", status = String(f.get("status") ?? "draft"), q = text(f.get("q"), LIMITS.q), source = clean(f.get("source"), LIMITS.source);
+  if (!/^[a-z0-9][a-z0-9-]{1,59}$/.test(id) || !title || !body || !(status in STATUSES)) return back("invalid", "err", old);
+  const hdRaw = String(f.get("hd") ?? "").trim();
+  let hd = "";
+  if (hdRaw) {
+    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(hdRaw);
+    if (!m || +m[1] < 1300 || +m[1] > 1600 || !hijriToGregorian(+m[1], +m[2], +m[3])) return back("bad_date", "err", old);
+    hd = `${+m[1]}-${+m[2]}-${+m[3]}`;
+  }
+  const at = list.findIndex(a => a.id === id);
+  if (!old && at >= 0) return back("id_used", "err", "");
+  if (old && at < 0) return redirect("/articles", "unknown_lesson", "err");
+  const next = { id, title, kind, ...(q ? { q } : {}), body, ...(source ? { source } : {}), ...(hd ? { hd } : {}), status };
+  if (at >= 0 && JSON.stringify(list[at]) === JSON.stringify(next)) return back("nochange", "ok", id);
+  const out = at >= 0 ? list.map((a, i) => i === at ? next : a) : [...list, next];
+  await db.batch([put(db, out), auditStmt(db, user.email, at >= 0 ? "article.edit" : "article.add", "article", id, at >= 0 ? { title: list[at].title, status: list[at].status } : null, { title, kind, status })]);
+  return back("saved", "ok", id);
+}
+
+export async function articlesListPage(db, user, flash) {
+  const { list } = await loadArticles(db);
+  const rows = list.map(a => `<tr><td><a href="/articles/${encodeURIComponent(a.id)}">${esc(a.title)}</a></td><td>${KINDS[a.kind] || ""}</td><td>${STATUSES[a.status] || ""}</td><td class="ltr">${esc(a.id)}</td></tr>`).join("");
+  const body = `<p class="muted">الفتاوى والمقالات المنسوبة إلى الشيخ كما وردت من فريقه. تظهر في الموقع بعد «النشر»؛ ولاختيار مادة مميزة للصفحة الرئيسية استخدم «الصفحة الرئيسية».</p>
+<p><a class="btn" href="/articles/new">+ مادة جديدة</a></p>
+${list.length ? `<div class="scroll" tabindex="0" role="region" aria-label="المواد"><table><thead><tr><th>العنوان</th><th>النوع</th><th>الحالة</th><th>المعرّف</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">لا توجد مواد بعد.</p>`}`;
+  return layout({ title: "الفتاوى والمقالات", user, path: "/articles", body, flash });
+}
+
+export async function articleEditPage(db, user, id, flash) {            // id === null: a new one
+  const { list, ver } = await loadArticles(db);
+  let a = { title: "", kind: "fatwa", q: "", body: "", source: "", hd: "", status: "draft" };
+  if (id) { a = list.find(x => x.id === id); if (!a) return null; }
+  const opts = (o, sel) => Object.entries(o).map(([k, v]) => `<option value="${k}"${k === sel ? " selected" : ""}>${v}</option>`).join("");
+  const body = `<p class="muted"><a href="/articles">رجوع إلى القائمة</a></p>
+<form method="post" action="/articles/save"><input type="hidden" name="ver" value="${ver}"><input type="hidden" name="old" value="${esc(id || "")}">
+${id ? `<p>المعرّف: <span class="ltr">${esc(id)}</span></p>` : `<p><label>المعرّف (إنجليزي، لا يتغيّر لاحقًا) <input name="id" class="ltr" required maxlength="60" size="30" pattern="[a-z0-9][a-z0-9\\-]{1,59}" placeholder="fatwa-rijal-al-fajr"></label></p>`}
+<p><label>العنوان<br><input name="title" class="wide" required maxlength="${LIMITS.title}" value="${esc(a.title)}"></label></p>
+<p><label>النوع <select name="kind">${opts(KINDS, a.kind)}</select></label> <label>التاريخ الهجري (اختياري) <input name="hd" class="ltr" size="10" maxlength="10" placeholder="1448-6-12" value="${esc(a.hd ?? "")}"></label> <label>الحالة <select name="status">${opts(STATUSES, a.status)}</select></label></p>
+<p><label>السؤال (اختياري؛ يظهر في إطار)<br><textarea name="q" rows="4" maxlength="${LIMITS.q}" class="wide">${esc(a.q ?? "")}</textarea></label></p>
+<p><label>النص / الجواب<br><textarea name="body" rows="18" required maxlength="${LIMITS.body}" class="wide">${esc(a.body)}</textarea></label></p>
+<p class="muted">التنسيق: كل سطر فقرة. السطر الذي يبدأ بـ <span class="ltr">&gt;</span> اقتباس (آية أو حديث أو أثر)، وتُضمّ الأسطر المتتالية في اقتباس واحد. السطر الذي بين قوسين مربعين <span class="ltr">[ ]</span> هو مصدر الاقتباس الذي قبله. والسطر الذي يبدأ بـ <span class="ltr">##</span> عنوان فرعي. لا شيء غير ذلك.</p>
+<p><label>المصدر / ملاحظة (اختياري، يظهر أسفل المادة)<br><input name="source" class="wide" maxlength="${LIMITS.source}" value="${esc(a.source ?? "")}"></label></p>
+<p><button>حفظ</button> <a href="/articles">إلغاء</a></p></form>`;
+  return layout({ title: id ? "تعديل مادة" : "مادة جديدة", user, path: "/articles", body, flash });
+}
