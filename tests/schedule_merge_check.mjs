@@ -1,0 +1,21 @@
+/* The schedule: days with exactly the same slots share one card (chips for the weekdays); different days stay separate; data-days drives today / notices. No browser. */
+import fs from "node:fs";
+import { init, state } from "../site/js/core.js";
+import { resolve } from "../site/js/views.js";
+let bad = 0;
+const check = (n, c, x = "") => { if (!c) bad++; console.log(`${c ? "ok  " : "FAIL"} ${n}${c ? "" : "  " + String(x).slice(0, 300)}`); };
+const rd = f => JSON.parse(fs.readFileSync(f, "utf8"));
+const cat = rd("site/catalogue.json"), lib = rd("site/data/library.json");
+import { WEEKDAYS } from "../site/js/core.js";
+const slot = (id, title, time, days) => ({ id, title, time, days: days.map(i => WEEKDAYS[i]) });
+const sch = { slots: [slot("a", "فضائل الصحابة", "قبل المغرب", [3, 4, 6]), slot("b", "شرح صحيح مسلم", "بعد المغرب", [3, 4, 6]), slot("c", "درس الجمعة", "بعد العشاء", [5])] };
+init(cat, lib, null, null, sch, null);
+const h = resolve("/schedule/").html, cards = [...h.matchAll(/<li class="sched-day[^"]*" data-days="([^"]*)"/g)].map(m => m[1]);
+check("identical days (Wed, Thu, Sat) share one card; Friday has its own", cards.length === 2 && cards[0] === "3 4 6" && cards[1] === "5", JSON.stringify(cards));
+check("the merged card has a chip per weekday and the slots once", (h.match(/class="dchip" data-d="[346]"/g) || []).length === 3 && (h.match(/<li data-slot=/g) || []).length === 3 && h.includes("sched-multi"), h.slice(h.indexOf("sched-days"), h.indexOf("sched-days") + 500));
+check("a single-day card has a plain heading, no chips", !/data-d="5"/.test(h) && h.includes("الجمعة"));
+const sch2 = { slots: [slot("a", "أ", "بعد المغرب", [3]), slot("b", "ب", "بعد المغرب", [4])] };
+init(cat, lib, null, null, sch2, null);
+check("days whose slots differ are never merged", (resolve("/schedule/").html.match(/<li class="sched-day/g) || []).length === 2);
+console.log(bad ? `${bad} FAILED` : "all schedule merge checks passed");
+process.exit(bad ? 1 : 0);

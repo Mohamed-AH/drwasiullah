@@ -71,7 +71,10 @@ const nameFull = () => t("brand.nameFull"), officialName = () => t("brand.offici
 const liveBanner = sc => sc.live ? `<a class="live-cta" href="${esc(sc.live.url)}" target="_blank" rel="noopener"><span class="live-ic">${ic("radio", 26)}</span><span class="live-t"><strong>${esc(phrase(sc.live.label))}</strong><small>${esc(phrase(sc.live.sub))}</small></span><span class="live-go">${ic("external-link", 20)}</span></a><p class="live-today" id="live-today" aria-live="polite" hidden></p>` : "";
 const scheduleDays = (sc, h = 3) => {
   const slot = x => `<li data-slot="${esc(x.id)}" data-t="${esc(phrase(x.title))}" data-w="${esc(phrase(x.time))}"><span class="st">${esc(phrase(x.time))}</span><span class="sw">${x.series ? `<a href="${href.series(x.series)}">${esc(phrase(x.title))}</a>` : esc(phrase(x.title))}${x.lang === "ur" ? ` <span class="tag plain">${t("sched.ur")}</span>` : ""}${x.note ? `<small>${esc(phrase(x.note))}</small>` : ""}</span></li>`;
-  return `<ol class="sched-days" aria-label="${t("sched.days")}">${sc.days.map(d => `<li class="sched-day" data-day="${d.i}"><h${h}>${esc(t("weekday.names")[d.i])}</h${h}><ul class="sched-slots">${d.slots.map(slot).join("")}</ul></li>`).join("")}</ol>`;
+  const sig = d => JSON.stringify(d.slots.map(x => [x.id, x.time, x.title, x.series || "", x.lang || "", x.note || ""])), groups = [];   // days with exactly the same slots share one card (a cancelled day is marked on its own chip in the browser)
+  for (const d of sc.days) { const g = groups.find(x => sig(x[0]) === sig(d)); g ? g.push(d) : groups.push([d]); }
+  const names = t("weekday.names");
+  return `<ol class="sched-days" aria-label="${t("sched.days")}">${groups.map(g => `<li class="sched-day${g.length > 1 ? " sched-multi" : ""}" data-days="${g.map(d => d.i).join(" ")}"><h${h}>${g.length > 1 ? g.map(d => `<span class="dchip" data-d="${d.i}">${esc(names[d.i])}</span>`).join('<span class="dsep" aria-hidden="true"> · </span>') : esc(names[g[0].i])}</h${h}><ul class="sched-slots">${g[0].slots.map(slot).join("")}</ul></li>`).join("")}</ol>`;
 };
 
 /* ───────── Pages ───────── */
@@ -80,7 +83,14 @@ function home() {
   const bio = state.bio;
   const hd = (id, dflt) => esc(cfg[id].title || dflt);                         // an optional custom heading from the portal (plain text)
   const top = (cfg.shelf.series.length ? cfg.shelf.series.map(i => seriesById[i]) : DB.series.filter(s => !s.nohome).sort((a, b) => b.count - a.count)).slice(0, cfg.shelf.count);   // automatic shelf: series flagged nohome (the Urdu channel's, reached through their own sections) are left out; they can still be hand-picked in the portal
-  const latest = DB.lessons.filter(l => l.date && !seriesById[l.series].nohome).slice(0, cfg.latest.count);
+  const latest = (() => {   // newest first, but never a wall of one series: the featured series (it has its own card) is skipped and each series shows at most two
+    const skip = cfg.featured.on && cfg.featured.series ? cfg.featured.series : "", seen = {}, out = [];
+    for (const l of DB.lessons) {
+      if (!l.date || seriesById[l.series].nohome || l.series === skip || (seen[l.series] = (seen[l.series] || 0) + 1) > 2) continue;
+      out.push(l); if (out.length >= cfg.latest.count) break;
+    }
+    return out;
+  })();
   const hero = `
     <section class="hero"><p class="bism"${getLang() === "ar" ? "" : ' lang="ar"'}>${t("hero.bism")}</p>
       <h1><span class="h1-pre">${t("brand.officialPre")}</span><span class="nm"><em>${t("hero.nm1")}</em></span> <span class="nm">${t("hero.nm2")}</span> <span class="nm">${t("hero.nm3")}</span><span class="dua">${t("hero.duaLead")}${t("brand.dua")}</span></h1>
@@ -347,7 +357,6 @@ function articlePage(id) {
     ${a.source ? `<p class="art-src"><strong>${t("art.source")}:</strong> ${esc(a.source)}</p>` : ""}
     <div class="art-tools"><div class="art-share" role="group" aria-label="${t("art.aria")}"><span class="art-share-l">${t("art.shareLabel")}</span><button type="button" class="sh sh-native" data-share hidden aria-label="${t("art.share")}" title="${t("art.share")}" data-title="${esc(a.title)}" data-text="${esc(excerpt(a, 140))}">${ic("share-2", 22)}</button>${shareLinks(a).map(([n, h]) => `<a class="sh sh-${n}" href="${esc(h)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t("art.shareOn", { to: netName(n) }))}" title="${esc(netName(n))}">${brandIc(n, 22)}</a>`).join("")}</div>
       <div class="art-acts"><button type="button" class="btn sm" data-copy>${ic("link", 15)} ${t("art.copy")}</button><button type="button" class="btn sm" data-print>${ic("printer", 15)} ${t("art.print")}</button><span class="muted" id="art-msg" role="status"></span></div></div>
-    ${a.phrases && a.phrases.length ? `<p class="art-also">${t("art.also")} ${a.phrases.map(p => t("art.phrase", { t: esc(p) })).join(t("art.sep"))}</p>` : ""}
     ${rel.length ? `<section class="art-more" aria-labelledby="am-h"><h2 id="am-h">${t("art.more")}</h2><ul>${rel.map(s => `<li><a href="${href.series(s.id)}">${esc(s.title)}</a>${s.description ? `<span>${esc(clip(s.description, 110))}</span>` : ""}</li>`).join("")}</ul></section>` : ""}</article>`;
   return mkPage({
     nav: "", path: href.article(a.id), html, wire: { t: "article" }, ogType: "article", image: `${SITE}/og/article/${a.id}.png`,
@@ -454,13 +463,10 @@ export function chromeBottom(nav) {
 }
 const footLink = (h, icon, label) => `<li><a href="${h}"><span class="fi">${ic(icon, 16)}</span><span>${esc(label)}</span></a></li>`;
 export const footer = (path = "/") => {
-  const secs = visible().map(s => footLink(href.section(s), s.icon, s.id === "urdu-qa" ? t("sec.urdu-qa.nav") : s.title)).join("");
-  const site = [state.bio && footLink(href.about(), "book-marked", t("home.about")), state.schedule && footLink(href.schedule(), "calendar-days", t("sched.crumb")), state.articles.length && footLink(href.articles(), "file-text", t("art.title")),
-    footLink(href.news(), "megaphone", t("news.title")), footLink(href.search(), "search", t("nav.search"))].filter(Boolean).join("");
+  const site = [state.articles.length && footLink(href.articles(), "file-text", t("art.title")), footLink(href.news(), "megaphone", t("news.title")), footLink(href.search(), "search", t("nav.search"))].filter(Boolean).join("");   // the sections, the bio and the schedule are in the header: not repeated here
   return `<footer class="foot"><div class="wrap">
   <div class="orn" aria-hidden="true">${STAR}</div>
   <div class="foot-grid">
-    <nav class="foot-col" aria-label="${t("foot.navSections")}"><h2 class="foot-h">${t("foot.browse")}</h2><ul class="foot-list">${secs}</ul></nav>
     <nav class="foot-col" aria-label="${t("foot.navSite")}"><h2 class="foot-h">${t("foot.site")}</h2><ul class="foot-list">${site}</ul></nav>
     <div class="foot-col"><h2 class="foot-h">${t("foot.channels")}</h2>
       <a class="foot-chan fc-mixlr" href="${MIXLR}" target="_blank" rel="noopener noreferrer"><span class="sh">${ic("radio", 22)}</span><span class="fc-t"><strong>${t("foot.live")}</strong><small>${t("foot.liveOn")}</small></span></a>

@@ -63,7 +63,7 @@ const ARABIC = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
   const books = read(LIVE, "/en/books/");
   check("books: titles transliterated, groups translated", /Critical Editions/.test(books) && /Writings and Research/.test(books) && !/class="book-b"><h3>[^<]*[؀-ۿ]/.test(books));
   const sch = read(LIVE, "/en/schedule/");
-  check("schedule: English day names and phrases", /Wednesday/.test(sch) && /After Maghrib/.test(sch) && /data-day="3"/.test(sch));
+  check("schedule: English day names and phrases", /Wednesday/.test(sch) && /After Maghrib/.test(sch) && /data-days="3/.test(sch));
   const abt = read(LIVE, "/en/about/");
   check("about: English bio, no Arabic-only note", /Upbringing and the Beginning/.test(abt) && !/lang-note/.test(abt));
 }

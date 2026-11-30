@@ -1,7 +1,7 @@
 /* cleanHome() (site/js/core.js) and the home page it drives: defaults, hostile input, rendering. No browser needed. */
 import fs from "node:fs";
 import { init, state, cleanHome, HOME_BLOCKS } from "../site/js/core.js";
-import { resolve } from "../site/js/views.js";
+import { resolve, footer } from "../site/js/views.js";
 let bad = 0;
 const check = (n, c, x = "") => { if (!c) bad++; console.log(`${c ? "ok  " : "FAIL"} ${n}${c ? "" : "  " + x}`); };
 const rd = f => JSON.parse(fs.readFileSync(f, "utf8"));
@@ -59,6 +59,25 @@ check("pin: the pinned series is the first card of its section page", sec.indexO
   init(cat, lib, null, null, null, { blocks: [{ id: "featured", on: true, series: small.id }] });
   const f3 = resolve("/").html, b3 = f3.slice(f3.indexOf('class="feat"'), f3.indexOf("</section>", f3.indexOf('class="feat"')));
   check("featured: a short series shows all its rows and no «all» link", (b3.match(/<a class="row/g) || []).length === small.count && !b3.includes('class="feat-all"'), small.count);
+}
+
+/* repetition: the featured series is not repeated in «latest»; each series shows at most two lessons there */
+{
+  init(cat, lib, null, null, null, { blocks: [{ id: "latest", on: true, count: 12 }] });
+  const rows = h => [...h.matchAll(/<a class="card" href="\/lesson\/([^"/]+)\//g)].map(m => m[1]), per = ids => ids.reduce((o, id) => (o[state.DB.lessons.find(l => l.id === id).series] = (o[state.DB.lessons.find(l => l.id === id).series] || 0) + 1, o), {});
+  const ids = rows(resolve("/").html), counts = per(ids);
+  check("latest: at most two lessons of any one series, and the requested number is still filled", ids.length === 12 && Object.values(counts).every(n => n <= 2), JSON.stringify(counts));
+  const top = state.DB.lessons.find(l => l.date && !state.DB.series.find(x => x.id === l.series).nohome).series;
+  init(cat, lib, null, null, null, { blocks: [{ id: "featured", on: true, series: top }, { id: "latest", on: true, count: 12 }] });
+  check("latest: the featured series is skipped (its own card shows it)", !rows(resolve("/").html).some(id => state.DB.lessons.find(l => l.id === id).series === top));
+  init(cat, lib, null, null, null, { blocks: [{ id: "featured", on: false, series: top }, { id: "latest", on: true, count: 12 }] });
+  check("latest: a switched-off featured block hides nothing", rows(resolve("/").html).some(id => state.DB.lessons.find(l => l.id === id).series === top));
+}
+/* the footer: no sections group (the header has them), channels as cards, one YouTube link */
+{
+  init(cat, lib, null, null, null, null);
+  const f = footer("/");
+  check("footer: two groups (site, channels), no list of sections, three channel cards, YouTube linked once", !f.includes('href="/section/') && !f.includes('href="/about/') && !f.includes('href="/schedule/') && (f.match(/class="foot-col"/g) || []).length === 2 && (f.match(/class="foot-chan/g) || []).length === 3 && (f.match(/youtube\.com/g) || []).length === 1 && f.includes('href="/search/"') && !f.includes('href="/section/'), f.slice(0, 200));
 }
 console.log(bad ? `${bad} FAILED` : "all home layout unit checks passed");
 process.exit(bad ? 1 : 0);

@@ -73,7 +73,7 @@ export const AR = {
   "hero.search": "ابحث عن درس أو كتاب أو باب… مثال: صحيح مسلم كتاب الحج",
   "stat.lessons": "مادة علمية", "stat.series": "سلسلة", "stat.books": "كتابًا",
   "home.featuredName": "سلسلة مميزة", "feat.start": "ابدأ من المجلس الأول", "feat.open": "صفحة السلسلة", "feat.show": p => `عرض الدروس (${p.n})`, "feat.all": p => `كل الدروس (${p.n})`, "feat.span": p => `${p.a} – ${p.b}`, "series.related": "انظر أيضًا",
-  "home.articleName": "مقال أو فتوى مميزة", "art.title": "الفتاوى والمقالات", "art.lede": "فتاوى ومقالات منسوبة إلى الشيخ، كما وردتنا من فريقه.", "art.fatwa": "فتوى", "art.article": "مقال", "art.question": "السؤال", "art.answer": "الجواب", "art.readFatwa": "اقرأ الفتوى", "art.readArticle": "اقرأ المقال", "art.copy": "نسخ الرابط", "art.copied": "تم نسخ الرابط", "art.print": "طباعة", "art.source": "المصدر", "art.all": "كل الفتاوى والمقالات", "art.metaDesc": "فتاوى ومقالات للشيخ أ.د. وصي الله بن محمد عباس حفظه الله.", "art.aria": "أدوات المقال", "art.share": "مشاركة", "art.shareOn": p => `شارك عبر ${p.to}`, "art.shareLabel": "شارك", "art.net.whatsapp": "واتساب", "art.net.telegram": "تيليجرام", "art.net.x": "إكس", "art.net.facebook": "فيسبوك", "art.also": "يبحث عن هذه المسألة كثيرون بعبارات مثل:", "art.more": "دروس ذات صلة", "art.phrase": p => `«${p.t}»`, "art.sep": "، ",
+  "home.articleName": "مقال أو فتوى مميزة", "art.title": "الفتاوى والمقالات", "art.lede": "فتاوى ومقالات منسوبة إلى الشيخ، كما وردتنا من فريقه.", "art.fatwa": "فتوى", "art.article": "مقال", "art.question": "السؤال", "art.answer": "الجواب", "art.readFatwa": "اقرأ الفتوى", "art.readArticle": "اقرأ المقال", "art.copy": "نسخ الرابط", "art.copied": "تم نسخ الرابط", "art.print": "طباعة", "art.source": "المصدر", "art.all": "كل الفتاوى والمقالات", "art.metaDesc": "فتاوى ومقالات للشيخ أ.د. وصي الله بن محمد عباس حفظه الله.", "art.aria": "أدوات المقال", "art.share": "مشاركة", "art.shareOn": p => `شارك عبر ${p.to}`, "art.shareLabel": "شارك", "art.net.whatsapp": "واتساب", "art.net.telegram": "تيليجرام", "art.net.x": "إكس", "art.net.facebook": "فيسبوك", "art.more": "دروس ذات صلة", "art.sep": "، ",
   "home.news": "آخر الإعلانات", "home.schedule": "جدول الدروس الأسبوعي", "home.about": "عن الشيخ", "home.sections": "الأقسام", "home.shelf": "خزانة الكتب", "home.latest": "أحدث المواد",
   "home.allNews": "كل الإعلانات", "home.fullSchedule": "الجدول كاملًا", "home.readMore": "اقرأ المزيد", "home.allSections": "كل الأقسام", "home.all": "الكل",
   "home.schedNote": "بتوقيت مكة المكرمة؛ الجدول قابل للتغيير.",
@@ -127,7 +127,7 @@ export const AR = {
   "drawer.yt": "قناة يوتيوب", "drawer.site": "موقع الشيخ",
   "skip": "تخطَّ إلى المحتوى",
   "foot.official": p => `<strong>${p.name} ${B.dua}</strong>، ${p.role}.`,
-  "foot.browse": "الأقسام", "foot.site": "الموقع", "foot.channels": "القنوات والبث", "foot.live": "البث المباشر", "foot.liveOn": "على ميكسلر", "foot.yt": "قناة واحة السنة", "foot.ytOn": "الدروس المرئية على يوتيوب", "foot.blog": "مدونة الشيخ", "foot.blogOn": "المواد الصوتية والكتب", "foot.navSections": "روابط الأقسام أسفل الصفحة", "foot.navSite": "روابط الموقع أسفل الصفحة",
+  "foot.site": "الموقع", "foot.channels": "القنوات والبث", "foot.live": "البث المباشر", "foot.liveOn": "على ميكسلر", "foot.yt": "قناة واحة السنة", "foot.ytOn": "الدروس المرئية على يوتيوب", "foot.blog": "مدونة الشيخ", "foot.blogOn": "المواد الصوتية والكتب", "foot.navSite": "روابط الموقع أسفل الصفحة",
   "foot.updated": p => `آخر تحديث للفهرس: ${p.date}`,
 
   /* browser app */

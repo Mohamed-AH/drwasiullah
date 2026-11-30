@@ -69,19 +69,20 @@ export function fillNews(root, data, limit, level = "h3") {
 export function applyNotices(root, data) {
   if (!root) return;
   root.querySelectorAll(".notice-badge").forEach(x => x.remove());
-  root.querySelectorAll("li.slot-off").forEach(x => x.classList.remove("slot-off"));
+  root.querySelectorAll("li.slot-off, .dchip.slot-off").forEach(x => x.classList.remove("slot-off"));
   if (!data) return;
   const today = RIYADH.format(new Date());
   for (const n of data.notices) {
     const slot = str(n.slot, 20), day = str(n.day, 10), kind = n.kind === "changed" ? "changed" : "cancelled";
     if (!/^[a-z0-9-]{1,20}$/.test(slot) || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day < today) continue;
     const wd = DAYS.indexOf(WEEKDAY.format(new Date(day + "T12:00:00+03:00")));
-    const card = root.querySelector(`.sched-day[data-day="${wd}"]`); if (!card) continue;
+    const card = root.querySelector(`.sched-day[data-days~="${wd}"]`); if (!card) continue;
+    const multi = card.classList.contains("sched-multi");
     for (const li of card.querySelectorAll(`li[data-slot="${slot}"]`)) {
       const note = str(n.note, 160), when = day === today ? t("today.tag") : t("live.day") + hijri(day + " 12:00:00");
       const b = el("span", "notice-badge notice-" + kind, kind === "cancelled" ? t("live.cancelled") + when + (note ? " — " + note : "") : (note || t("live.changed")) + " (" + when + ")");
       li.querySelector(".sw").append(b);
-      if (kind === "cancelled") li.classList.add("slot-off");
+      if (kind === "cancelled") { if (multi) { const c = card.querySelector(`.dchip[data-d="${wd}"]`); if (c) c.classList.add("slot-off"); } else li.classList.add("slot-off"); }   // on a shared card only that weekday's chip is struck
     }
   }
 }
