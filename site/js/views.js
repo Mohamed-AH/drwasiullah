@@ -2,7 +2,7 @@
    Used by scripts/build.mjs (pre-rendering to real static HTML) and by js/app.js (client-side navigation). */
 import {
   SITE, NAME, NAME_FULL, OFFICIAL_PRE, FULL_NAME, ROLE, OFFICIAL_NAME, YT_CHANNEL, WP_SITE, SECTIONS, SPINE, SPINE_PALETTE, SPINE_H, PAGE, MAXQ,
-  state, WEEKDAYS, byId, seriesById, secById, ic, esc, fmtNum, fmtYear, ldate, dur, isoDur, hours, dg, cleanQuery, oneOf, safeUrl, safeYt, safeLang, safeDecode, jsonLd,
+  state, WEEKDAYS, byId, seriesById, secById, ic, brandIc, esc, fmtNum, fmtYear, ldate, dur, isoDur, hours, dg, cleanQuery, oneOf, safeUrl, safeYt, safeLang, safeDecode, jsonLd,
   kindIcon, useLabel, label, mainTitle, fullTitle, secOfSeries, secOfLesson, seriesOrder, articleById, parseBody, lang, isUrdu, thumb, STAR, match, sectionCount, visible, isFlat, seriesIn, href, fmtDate,
   t, getLang, setLang, langPrefix, splitLang, LANGS, LANG_META, sectionName, bookTitle, groupName, phrase, markArabicDoc,
 } from "./core.js";
@@ -332,9 +332,10 @@ export function notFoundPage() {
 const artKind = a => t(a.kind === "article" ? "art.article" : "art.fatwa");
 const excerpt = (a, n = 230) => { const x = (a.q || parseBody(a.body).filter(b => b.t === "p").map(b => b.text).join(" ")).replace(/\s+/g, " "); return x.length > n ? x.slice(0, n).replace(/\s+\S*$/, "") + "…" : x; };
 const artBlocks = text => parseBody(text).map(b => b.t === "quote" ? `<blockquote class="art-quote">${b.lines.map(l => `<p>${esc(l)}</p>`).join("")}</blockquote>` : b.t === "src" ? `<p class="art-srcline">${esc(b.text)}</p>` : b.t === "h" ? `<h3>${esc(b.text)}</h3>` : `<p>${esc(b.text)}</p>`).join("");
+const netName = n => ({ whatsapp: t("art.net.whatsapp"), telegram: t("art.net.telegram"), x: t("art.net.x"), facebook: t("art.net.facebook") })[n];
 const shareLinks = a => {
   const url = SITE + href.article(a.id), text = `${a.title}\n${excerpt(a, 140)}`, e = encodeURIComponent;
-  return [["WhatsApp", `https://wa.me/?text=${e(text + "\n" + url)}`], ["Telegram", `https://t.me/share/url?url=${e(url)}&text=${e(text)}`], ["X", `https://twitter.com/intent/tweet?text=${e(a.title)}&url=${e(url)}`], ["Facebook", `https://www.facebook.com/sharer/sharer.php?u=${e(url)}`]];
+  return [["whatsapp", `https://wa.me/?text=${e(text + "\n" + url)}`], ["telegram", `https://t.me/share/url?url=${e(url)}&text=${e(text)}`], ["x", `https://twitter.com/intent/tweet?text=${e(a.title)}&url=${e(url)}`], ["facebook", `https://www.facebook.com/sharer/sharer.php?u=${e(url)}`]];
 };
 function articlePage(id) {
   const a = articleById[id]; if (!a) return null;
@@ -344,7 +345,8 @@ function articlePage(id) {
     ${a.q ? `<aside class="art-q" aria-labelledby="aq-h"><h2 id="aq-h">${t("art.question")}</h2><p>${esc(a.q)}</p></aside>` : ""}
     <div class="art-body">${a.q ? `<h2>${t("art.answer")}</h2>` : ""}${artBlocks(a.body)}</div>
     ${a.source ? `<p class="art-src"><strong>${t("art.source")}:</strong> ${esc(a.source)}</p>` : ""}
-    <div class="art-tools" role="group" aria-label="${t("art.aria")}"><button type="button" class="btn sm" data-share hidden data-title="${esc(a.title)}" data-text="${esc(excerpt(a, 140))}">${ic("external-link", 15)} ${t("art.share")}</button>${shareLinks(a).map(([n, h]) => `<a class="btn sm" href="${esc(h)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t("art.shareOn", { to: n }))}">${n}</a>`).join("")}<button type="button" class="btn sm" data-copy>${ic("link", 15)} ${t("art.copy")}</button><button type="button" class="btn sm" data-print>${ic("file-text", 15)} ${t("art.print")}</button><span class="muted" id="art-msg" role="status"></span></div>
+    <div class="art-tools"><div class="art-share" role="group" aria-label="${t("art.aria")}"><span class="art-share-l">${t("art.shareLabel")}</span><button type="button" class="sh sh-native" data-share hidden aria-label="${t("art.share")}" title="${t("art.share")}" data-title="${esc(a.title)}" data-text="${esc(excerpt(a, 140))}">${ic("share-2", 22)}</button>${shareLinks(a).map(([n, h]) => `<a class="sh sh-${n}" href="${esc(h)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t("art.shareOn", { to: netName(n) }))}" title="${esc(netName(n))}">${brandIc(n, 22)}</a>`).join("")}</div>
+      <div class="art-acts"><button type="button" class="btn sm" data-copy>${ic("link", 15)} ${t("art.copy")}</button><button type="button" class="btn sm" data-print>${ic("printer", 15)} ${t("art.print")}</button><span class="muted" id="art-msg" role="status"></span></div></div>
     ${a.phrases && a.phrases.length ? `<p class="art-also">${t("art.also")} ${a.phrases.map(p => t("art.phrase", { t: esc(p) })).join(t("art.sep"))}</p>` : ""}
     ${rel.length ? `<section class="art-more" aria-labelledby="am-h"><h2 id="am-h">${t("art.more")}</h2><ul>${rel.map(s => `<li><a href="${href.series(s.id)}">${esc(s.title)}</a>${s.description ? `<span>${esc(clip(s.description, 110))}</span>` : ""}</li>`).join("")}</ul></section>` : ""}</article>`;
   return mkPage({

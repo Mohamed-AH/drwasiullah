@@ -524,3 +524,15 @@ li.slot-off .sw>a,li.slot-off .sw{text-decoration-color:var(--rubric)}
 .art-more li a{font:600 18px var(--kufi)}
 .art-more li span{display:block;color:var(--ink-2);font-size:15px;line-height:1.8}
 .art-tools [hidden]{display:none}
+.art-tools{justify-content:space-between;gap:14px 22px}
+.art-share{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.art-share-l{font:600 15px var(--kufi);color:var(--ink-2);margin-inline-end:2px}
+.art-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sh{position:relative;display:inline-block;width:44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--rule);background:var(--paper-2);color:var(--ink);cursor:pointer;transition:background .2s,color .2s,border-color .2s,transform .2s}
+.sh .ic{position:absolute;top:50%;left:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
+.sh:hover,.sh:focus-visible{color:#fff;border-color:transparent;transform:translateY(-2px)}
+.sh-whatsapp:hover,.sh-whatsapp:focus-visible{background:#128c7e}
+.sh-telegram:hover,.sh-telegram:focus-visible{background:#1c85b8}
+.sh-facebook:hover,.sh-facebook:focus-visible{background:#0866ff}
+.sh-x:hover,.sh-x:focus-visible,.sh-native:hover,.sh-native:focus-visible{background:var(--ink);color:var(--paper)}
+@media (prefers-reduced-motion:reduce){.sh{transition:none}.sh:hover{transform:none}}
