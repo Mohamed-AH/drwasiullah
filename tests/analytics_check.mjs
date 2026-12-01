@@ -66,7 +66,62 @@ await s.ctx.addInitScript(() => Object.defineProperty(navigator, "globalPrivacyC
 await s.p.goto(`${BASE}/lesson/${AUDIO}/`); await s.p.waitForSelector("#aud");
 await s.p.click("a[data-dl]"); await s.p.waitForTimeout(800);
 check("Do Not Track / GPC browsers are counted, sending only id and kind", s.events.length === 1 && Object.keys(JSON.parse(s.events[0])).sort().join() === "e,id", s.events.join());
-await s.ctx.close(); await browser.close();
+await s.ctx.close();
+
+/* ---------- article counters: POST /api/aevent and the article pages (Arabic page, English page of the same article) ---------- */
+const ART = process.env.ARTICLE_ID;
+if (ART) {
+  const arows = () => JSON.parse(execSync(`npx wrangler@4 d1 execute drwasiullah -c wrangler.jsonc --local --persist-to ${PERSIST} --json --command "select article_id, lang, event, n from article_stats order by lang, event"`, { stdio: ["ignore", "pipe", "ignore"], encoding: "utf8" }))[0].results;
+  const asend = (body, headers = {}) => fetch(BASE + "/api/aevent", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { "sec-fetch-site": "same-origin", ...headers } });
+  check("article event: valid -> 204, and counted again the second time", (await asend({ a: ART, l: "ar", e: "read" })).status === 204 && (await asend({ a: ART, l: "ar", e: "read" })).status === 204 && (await asend({ a: ART, l: "en", e: "share_x" })).status === 204);
+  const before = JSON.stringify(arows());
+  const junk = [await asend({ a: "no-such-article", l: "ar", e: "read" }), await asend({ a: ART, l: "fr", e: "read" }), await asend({ a: ART, l: "ar", e: "hack" }), await asend({ a: "A B", l: "ar", e: "read" }), await asend("not json")];
+  check("unknown article / bad language / bad kind / bad id / junk: 204 but nothing stored", junk.every(x => x.status === 204) && JSON.stringify(arows()) === before, before);
+  check("cross-site refused (403), GET refused (405), oversized refused (413)", (await asend({ a: ART, l: "ar", e: "read" }, { "sec-fetch-site": "cross-site", origin: "https://evil.example" })).status === 403 && (await fetch(BASE + "/api/aevent")).status === 405 && (await asend("x".repeat(500), { "content-length": "500" })).status === 413);
+  const ar0 = arows();
+  check("stored: ar read 2 in one row, en share_x 1 (languages are separate)", (ar0.find(x => x.lang === "ar" && x.event === "read") || {}).n === 2 && (ar0.find(x => x.lang === "en" && x.event === "share_x") || {}).n === 1 && ar0.length === 2, JSON.stringify(ar0));
+
+  const b2 = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium", args: ["--no-sandbox"] });
+  async function artSession() {
+    const ctx = await b2.newContext({ viewport: { width: 1280, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
+    await ctx.addInitScript(() => { navigator.share = async () => {}; window.print = () => {}; });          // the phone share sheet and the print dialog do not exist in headless Chromium
+    await ctx.route(/wa\.me|t\.me|twitter\.com|facebook\.com|youtube|ytimg/, r => r.abort());
+    const p = await ctx.newPage(), events = [];
+    p.on("request", q => { if (q.url().endsWith("/api/aevent")) events.push(JSON.parse(q.postData())); });
+    await p.clock.install();
+    return { ctx, p, events };
+  }
+  const ALL = ["read", "share_native", "share_whatsapp", "share_telegram", "share_x", "share_facebook", "copy", "print"];
+  for (const [lang, url] of [["ar", `/article/${ART}/`], ["en", `/en/article/${ART}/`]]) {
+    const a = await artSession();
+    await a.p.goto(BASE + url); await a.p.waitForSelector("[data-share]:not([hidden])");   // the page script has run (the Arabic page wires itself after its data loaded)
+    await a.p.clock.runFor(20000);
+    check(`${lang}: no «read» before 30 seconds`, a.events.length === 0, JSON.stringify(a.events));
+    await a.p.clock.runFor(12000);
+    check(`${lang}: one «read» after 30 seconds, never twice`, a.events.length === 1 && a.events[0].e === "read" && a.events[0].l === lang && a.events[0].a === ART && Object.keys(a.events[0]).sort().join() === "a,e,l", JSON.stringify(a.events));
+    await a.p.clock.runFor(40000);
+    check(`${lang}: still one «read» a minute later`, a.events.length === 1, JSON.stringify(a.events));
+    await a.p.click("[data-share]");
+    for (const n of ["whatsapp", "telegram", "x", "facebook"]) await a.p.click(`a.sh-${n}`, { noWaitAfter: true });
+    await a.p.click("[data-copy]"); await a.p.click("[data-print]");
+    await a.p.waitForTimeout(600);
+    check(`${lang}: native share, WhatsApp, Telegram, X, Facebook, copy and print each send one event with the page language`, JSON.stringify(a.events.map(x => x.e).sort()) === JSON.stringify([...ALL].sort()) && a.events.every(x => x.l === lang && x.a === ART), JSON.stringify(a.events.map(x => x.e + ":" + x.l)));
+    await a.ctx.close();
+  }
+  {
+    const a = await artSession();
+    await a.p.goto(BASE + `/article/${ART}/`); await a.p.waitForSelector("[data-share]:not([hidden])");
+    await a.p.clock.runFor(10000);
+    await a.p.click(".crumb a"); await a.p.waitForFunction(() => location.pathname === "/");   // client-side navigation away after 10 s
+    await a.p.clock.runFor(60000);
+    check("leaving the article before 30 seconds (client-side navigation) cancels the «read»", a.events.length === 0, JSON.stringify(a.events));
+    await a.ctx.close();
+  }
+  const fin = arows(), nAr = e => (fin.find(x => x.lang === "ar" && x.event === e) || {}).n, nEn = e => (fin.find(x => x.lang === "en" && x.event === e) || {}).n;
+  check("stored after the browser runs: every kind of event exists for both pages; Arabic reads 3 (2 direct + 1), English reads 1", ALL.every(e => nAr(e) >= 1 && nEn(e) >= 1) && nAr("read") === 3 && nEn("read") === 1, JSON.stringify(fin));
+  await b2.close();
+}
+await browser.close();
 
 r = rows();
 const get = (id, e) => (r.find(x => x.lesson_id === id && x.event === e) || {}).n;

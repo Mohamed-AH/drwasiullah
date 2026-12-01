@@ -69,6 +69,9 @@ const track = (id, e) => {
     navigator.sendBeacon("/api/event", new Blob([JSON.stringify({ id, e })], { type: "text/plain" }));
   } catch { /* counting must never break the page */ }
 };
+/* article counters (anonymous: article id, language of the page, kind of event): the same idea as track() above, answered by POST /api/aevent */
+const trackArticle = (id, e, l = "ar") => { try { if (/^[a-z0-9][a-z0-9-]{1,59}$/.test(id || "")) navigator.sendBeacon("/api/aevent", new Blob([JSON.stringify({ a: id, l, e })], { type: "text/plain" })); } catch { /* counting must never break the page */ } };
+let readTimer = 0;
 const saveFile = (href, name) => { const d = document.createElement("a"); d.href = href; if (name) d.download = name; d.rel = "noopener"; document.body.appendChild(d); d.click(); d.remove(); };
 const openTab = href => window.open(href, "_blank", "noopener");
 document.addEventListener("click", async e => {
@@ -117,6 +120,7 @@ document.addEventListener("click", e => {
 /* ───────── Per-page behaviour ───────── */
 function wire(p, byNavigation) {
   const w = p.wire || { t: "none" };
+  clearInterval(readTimer);                                   // an article's «read» timer never survives a page change
   if (w.t === "home") wireHome();
   else if (w.t === "series") wireSeries(w.id);
   else if (w.t === "search") wireSearch();
@@ -127,15 +131,17 @@ function wire(p, byNavigation) {
   wireShelves();
 }
 
-// An article page: copy the link, print.
+// An article page: copy the link, print, share; anonymous counters (a «read» = 30 seconds with the page visible).
 function wireArticle() {
-  const msg = app.querySelector("#art-msg"), sh = app.querySelector("[data-share]");
-  if (sh && navigator.share) { sh.hidden = false; sh.addEventListener("click", () => navigator.share({ title: sh.dataset.title, text: sh.dataset.text, url: location.origin + location.pathname }).catch(() => {})); }   // the phone's own share sheet (WhatsApp, Telegram, …); no third-party script
-  app.querySelector("[data-print]")?.addEventListener("click", () => window.print());
+  const msg = app.querySelector("#art-msg"), sh = app.querySelector("[data-share]"), id = app.querySelector("[data-aid]")?.dataset.aid, tr = e => trackArticle(id, e, "ar");
+  if (sh && navigator.share) { sh.hidden = false; sh.addEventListener("click", () => { tr("share_native"); navigator.share({ title: sh.dataset.title, text: sh.dataset.text, url: location.origin + location.pathname }).catch(() => {}); }); }   // the phone's own share sheet (WhatsApp, Telegram, …); no third-party script
+  app.querySelectorAll("a.sh").forEach(a => a.addEventListener("click", () => { const n = (a.className.match(/\bsh-(whatsapp|telegram|x|facebook)\b/) || [])[1]; if (n) tr("share_" + n); }));
+  app.querySelector("[data-print]")?.addEventListener("click", () => { tr("print"); window.print(); });
   app.querySelector("[data-copy]")?.addEventListener("click", () => {
-    const url = location.origin + location.pathname, done = () => { if (msg) { msg.textContent = t("art.copied"); setTimeout(() => { msg.textContent = ""; }, 2500); } };
+    const url = location.origin + location.pathname, done = () => { tr("copy"); if (msg) { msg.textContent = t("art.copied"); setTimeout(() => { msg.textContent = ""; }, 2500); } };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => {});
   });
+  let seen = 0; readTimer = setInterval(() => { if (document.visibilityState === "visible" && ++seen >= 30) { clearInterval(readTimer); tr("read"); } }, 1000);
 }
 
 // A shelf with more books than fit scrolls sideways; a mouse has no swipe, so offer arrows (touch screens keep swiping).
