@@ -122,12 +122,15 @@ async function live(request, env, ctx, url) {
   return res;
 }
 
+import { handleContact } from "./contact.mjs";
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/live") return live(request, env, ctx, url);
     if (url.pathname === "/api/event") return countEvent(request, env, url);
     if (url.pathname === "/api/aevent") return countArticleEvent(request, env, url);
+    if (url.pathname === "/api/contact") return handleContact(request, env, url);
     if (url.pathname !== "/health" && url.pathname !== "/health/") return env.ASSETS.fetch(request);
     if (!memo || Date.now() - memo.at > CACHE_MS) memo = { at: Date.now(), body: await runChecks(env) };
     const body = memo.body;

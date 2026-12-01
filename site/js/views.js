@@ -9,6 +9,7 @@ import {
 } from "./core.js";
 
 const OG_DEFAULT = SITE + "/og/default.png";
+export const CONTACT_EMAIL = "contact@drwasiullah.com";
 const clip = (s, n) => { s = String(s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s\S*$/, "") + "…" : s; };
 
 /* ───────── Components ───────── */
@@ -413,6 +414,23 @@ function newsPage() {
   return mkPage({ nav: "", path: href.news(), html, wire: { t: "news" }, noindex: true, title: withSite(t("news.title")), description: t("news.metaDesc"), jsonld: [c.ld] });
 }
 
+/* ───────── Contact: one form, shown on /contact/ and (when the browser can) in a dialog opened from the footer / drawer; js/app.js wires it ───────── */
+export const contactForm = () => `<form class="cform" novalidate>
+    <label class="cf"><span>${t("contact.name")}</span><input name="name" type="text" maxlength="80" autocomplete="name" required></label>
+    <label class="cf"><span>${t("contact.email")}</span><input name="email" type="email" maxlength="120" autocomplete="email" dir="ltr" required></label>
+    <label class="cf"><span>${t("contact.message")}</span><textarea name="message" rows="6" maxlength="2000" required></textarea></label>
+    <div class="cf-hp" aria-hidden="true"><label>Website<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+    <p class="cf-note">${t("contact.privacy")}</p>
+    <p class="cf-st" role="status" aria-live="polite"></p>
+    <button class="btn pri" type="submit">${ic("send", 17)} <span>${t("contact.send")}</span></button>
+  </form>`;
+function contactPage() {
+  const c = crumbs([{ t: t("contact.title") }]);
+  const html = `${c.html}<div class="sched contact"><header><h1 class="page-h">${t("contact.title")}</h1><p class="lede">${t("contact.lede")}</p></header>
+    <div class="cform-box" id="cform-box">${contactForm()}</div><noscript><p class="muted">${t("contact.noscript", { email: CONTACT_EMAIL })}</p></noscript></div>`;
+  return mkPage({ nav: "", path: href.contact(), html, wire: { t: "contact" }, title: withSite(t("contact.title")), description: t("contact.metaDesc"), jsonld: [c.ld] });
+}
+
 /* ───────── Weekly schedule ───────── */
 function schedulePage() {
   const sc = state.schedule; if (!sc) return null;
@@ -447,6 +465,7 @@ export function resolve(pathname, params = new URLSearchParams()) {
   else if (segs.length === 1 && a === "about") p = aboutPage();
   else if (segs.length === 1 && a === "schedule") p = schedulePage();
   else if (segs.length === 1 && a === "news") p = newsPage();
+  else if (segs.length === 1 && a === "contact") p = contactPage();
   else if (segs.length === 1 && a === "articles") p = articlesPage();
   else if (segs.length === 2 && a === "article") p = articlePage(b);
   else if (segs.length === 1 && a === "search") p = searchPage(params);
@@ -473,7 +492,7 @@ const switcher = (path, cls) => switcherOn() ? `<div class="langs ${cls}" role="
 const cur = (nav, id) => nav === id ? ' class="on" aria-current="page"' : "";
 export function chromeTop(nav, path = "/") {
   const items = navItems();
-  const drawerItems = [{ id: "home", t: t("nav.home"), i: "house", h: href.home() }, { id: "library", t: t("nav.libraryDrawer"), i: "layout-grid", h: href.library() }, { id: "search", t: t("nav.search"), i: "search", h: href.search() }, ...items];
+  const drawerItems = [{ id: "home", t: t("nav.home"), i: "house", h: href.home() }, { id: "library", t: t("nav.libraryDrawer"), i: "layout-grid", h: href.library() }, { id: "search", t: t("nav.search"), i: "search", h: href.search() }, ...items, { id: "contact", t: t("contact.title"), i: "mail", h: href.contact() }];
   return `<div id="live-banner" aria-live="polite"${state.homeCustom ? " data-home" : ""}></div><header class="top">${switcher(path, "in-top")}<div class="wrap top-in">
     <a class="brand" href="${href.home()}" aria-label="${t("brand.aria", { name: esc(nameFull()) })}"><span class="seal" aria-hidden="true"></span><span><strong>${t("brand.name")} <span class="hd">${t("brand.dua")}</span></strong><small>${t("brand.small")}</small></span></a>
     <nav class="nav" id="nav" aria-label="${t("nav.sections")}"><a href="${href.home()}" data-nav="home"${cur(nav, "home")}>${t("nav.home")}</a>${items.map(x => `<a href="${x.h}" data-nav="${x.id}"${cur(nav, x.id)}>${t("nav.topLabel", x.t)}</a>`).join("")}</nav>
@@ -501,7 +520,7 @@ export const footer = (path = "/") => {
   return `<footer class="foot"><div class="wrap">
   <div class="orn" aria-hidden="true">${STAR}</div>
   <div class="foot-grid">
-    <nav class="foot-col" aria-label="${t("foot.navSite")}"><h2 class="foot-h">${t("foot.site")}</h2><ul class="foot-list">${site}</ul></nav>
+    <nav class="foot-col" aria-label="${t("foot.navSite")}"><h2 class="foot-h">${t("foot.site")}</h2><ul class="foot-list">${site}</ul><a class="foot-chan fc-contact" href="${href.contact()}" data-contact><span class="sh">${ic("mail", 22)}</span><span class="fc-t"><strong>${t("contact.title")}</strong><small>${t("contact.foot")}</small></span></a></nav>
     <div class="foot-col"><h2 class="foot-h">${t("foot.channels")}</h2>
       <a class="foot-chan fc-mixlr" href="${MIXLR}" target="_blank" rel="noopener noreferrer"><span class="sh">${ic("radio", 22)}</span><span class="fc-t"><strong>${t("foot.live")}</strong><small>${t("foot.liveOn")}</small></span></a>
       <a class="foot-chan fc-yt" href="${YT_CHANNEL}" target="_blank" rel="noopener noreferrer"><span class="sh">${ic("youtube", 22)}</span><span class="fc-t"><strong>${t("foot.yt")}</strong><small>${t("foot.ytOn")}</small></span></a>

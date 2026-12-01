@@ -14,10 +14,13 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "drwasiullah", "database_id": "32c9ae0a-c5bf-4e18-9be2-f28ef8e92924", "migrations_dir": "db/migrations" }
   ],
+  // «تواصل معنا» (worker/contact.mjs): mail goes out through Cloudflare Email Routing. The destination address is the Worker SECRET CONTACT_TO
+  // (`npx wrangler secret put CONTACT_TO`), never written here because the repo is public. See docs/contact-setup.md.
+  "send_email": [{ "name": "MAIL" }],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/health", "/health/", "/api/event", "/api/aevent", "/api/live"],
+    "run_worker_first": ["/health", "/health/", "/api/event", "/api/aevent", "/api/live", "/api/contact"],
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
   }

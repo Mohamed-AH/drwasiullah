@@ -1,6 +1,6 @@
 /* Browser app. Pages arrive pre-rendered (scripts/build.mjs); this script wires them up and handles client-side navigation. */
 import { init, state, byId, seriesById, secById, ic, safeYt, cleanQuery, oneOf, hashToPath, PAGE, SECTIONS, fmtNum, t, href, setLang, registerDict, registerGlossary, setBio, splitLang, isLtr, LANGS, LANG_META } from "./core.js";
-import { resolve, searchResults, seriesInfo, seriesList, langLinks, switcherOn } from "./views.js";
+import { resolve, searchResults, seriesInfo, seriesList, langLinks, switcherOn, contactForm, CONTACT_EMAIL } from "./views.js";
 import { loadLive, renderBanners, fillNews, applyNotices } from "./live.js";
 
 /* language of this page: the build writes <html lang dir> (and data-langs / data-indexed once more than Arabic is live); other languages bring their own dictionary */
@@ -103,6 +103,56 @@ document.addEventListener("click", async e => {
   finally { a.removeAttribute("aria-busy"); say(text); }
 });
 
+/* ───────── Contact form («تواصل معنا»): the same form on /contact/ and in a dialog opened from the footer / drawer (a browser without <dialog> just follows the link) ───────── */
+function wireContactForm(root, done) {
+  const f = root.querySelector("form.cform"); if (!f) return;
+  const st = f.querySelector(".cf-st"), btn = f.querySelector("button[type=submit]"), t0 = Date.now(), fields = [...f.querySelectorAll("input[name=name],input[name=email],textarea")];
+  const bad = x => !x.value.trim() || (x.name === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.value.trim())) || (x.name === "message" && x.value.trim().length < 10);
+  fields.forEach(x => x.addEventListener("input", () => x.removeAttribute("aria-invalid")));
+  f.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (btn.disabled) return;
+    const wrong = fields.filter(bad);
+    fields.forEach(x => x.toggleAttribute("aria-invalid", wrong.includes(x)));
+    if (wrong.length) { st.textContent = t("contact.invalid"); wrong[0].focus(); return; }
+    btn.disabled = true; st.textContent = t("contact.sending");
+    let msg = t("contact.fail", { email: CONTACT_EMAIL });
+    try {
+      const r = await fetch("/api/contact", { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ name: f.name.value, email: f.email.value, message: f.message.value, website: f.website.value, ts: t0 }) });
+      if (r.ok) {
+        root.querySelector("form.cform").outerHTML = `<div class="cf-ok" role="status" tabindex="-1">${ic("check", 22)}<p>${t("contact.thanks")}</p></div>`;
+        const ok = root.querySelector(".cf-ok"); ok.focus(); if (done) done(); return;
+      }
+      if (r.status === 429) msg = t("contact.rate"); else if (r.status === 400) msg = t("contact.invalid");
+    } catch { /* offline: the message below */ }
+    st.textContent = msg; btn.disabled = false;
+  });
+}
+let cdlg = null;
+function openContact(opener) {
+  if (typeof HTMLDialogElement === "undefined") return false;
+  if (!cdlg) {
+    cdlg = document.createElement("dialog"); cdlg.className = "cdlg"; cdlg.setAttribute("aria-labelledby", "cdlg-h");
+    cdlg.innerHTML = `<div class="cdlg-h"><h2 id="cdlg-h">${t("contact.title")}</h2><button type="button" class="icon-btn" aria-label="${t("contact.close")}">${ic("x", 22)}</button></div><div class="cform-box"></div>`;
+    if (typeof cdlg.showModal !== "function") { cdlg = null; return false; }
+    cdlg.querySelector("button").addEventListener("click", () => cdlg.close());
+    cdlg.addEventListener("click", e => { if (e.target === cdlg) cdlg.close(); });                  // a click on the backdrop
+    cdlg.addEventListener("close", () => { document.body.classList.remove("lock"); const o = cdlg._opener; (o && o.isConnected && o.offsetParent !== null ? o : burger).focus(); });
+    document.body.appendChild(cdlg);
+  }
+  const box = cdlg.querySelector(".cform-box"); box.innerHTML = contactForm(); wireContactForm(box);
+  cdlg._opener = opener; document.body.classList.add("lock"); cdlg.showModal();
+  box.querySelector("input").focus();
+  return true;
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[href]");
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.origin !== location.origin || a.pathname !== href.contact() || location.pathname === href.contact()) return;
+  const wasDrawer = drawer.classList.contains("open");
+  if (wasDrawer) setDrawer(false);
+  if (openContact(wasDrawer ? burger : a)) e.preventDefault();
+});
+
 document.addEventListener("click", e => {
   const a = e.target.closest("a[href]");
   if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -125,6 +175,7 @@ function wire(p, byNavigation) {
   else if (w.t === "series") wireSeries(w.id);
   else if (w.t === "search") wireSearch();
   else if (w.t === "schedule") wireSchedule();
+  else if (w.t === "contact") wireContactForm(app);
   else if (w.t === "news") liveData.then(d => fillNews(app.querySelector("#live-news-all"), d, 50, "h2"));
   else if (w.t === "lesson") wireLesson(w, byNavigation);
   else if (w.t === "article") wireArticle();
