@@ -65,7 +65,7 @@ function chart(buckets, kindAr) {
 }
 
 /* ---------- articles and fatwas (table article_stats, filled by POST /api/aevent) ---------- */
-const AEV = [["read", "قراءة"], ["copy", "نسخ الرابط"], ["print", "طباعة"], ["share_whatsapp", "واتساب"], ["share_telegram", "تيليجرام"], ["share_x", "إكس"], ["share_facebook", "فيسبوك"], ["share_native", "قائمة الهاتف"]];
+const AEV = [["view", "فتح الصفحة"], ["read", "قراءة"], ["copy", "نسخ الرابط"], ["print", "طباعة"], ["share_whatsapp", "واتساب"], ["share_telegram", "تيليجرام"], ["share_x", "إكس"], ["share_facebook", "فيسبوك"], ["share_native", "قائمة الهاتف"]];
 async function articleStats(db, p) {
   const end = makkahToday();
   let start = end;
@@ -74,18 +74,19 @@ async function articleStats(db, p) {
   const [rows, arts] = await Promise.all([all(db, "SELECT article_id id, lang, event e, SUM(n) n FROM article_stats WHERE day >= ? AND day <= ? GROUP BY article_id, lang, event", start, end), loadArticles(db)]);
   const titles = new Map(arts.list.map(a => [a.id, a.title])), by = new Map();
   for (const r of rows) {
-    const o = by.get(r.id) || { id: r.id, title: titles.get(r.id) ?? r.id, readAr: 0, readEn: 0, copy: 0, print: 0, share_whatsapp: 0, share_telegram: 0, share_x: 0, share_facebook: 0, share_native: 0 };
-    if (r.e === "read") o[r.lang === "en" ? "readEn" : "readAr"] += r.n; else o[r.e] += r.n;
+    const o = by.get(r.id) || { id: r.id, title: titles.get(r.id) ?? r.id, viewAr: 0, viewEn: 0, readAr: 0, readEn: 0, copy: 0, print: 0, share_whatsapp: 0, share_telegram: 0, share_x: 0, share_facebook: 0, share_native: 0 };
+    if (r.e === "read" || r.e === "view") o[r.e + (r.lang === "en" ? "En" : "Ar")] += r.n; else o[r.e] += r.n;
     by.set(r.id, o);
   }
-  const list = [...by.values()].map(o => ({ ...o, reads: o.readAr + o.readEn, shares: o.share_whatsapp + o.share_telegram + o.share_x + o.share_facebook + o.share_native })).sort((a, b) => b.reads + b.shares - (a.reads + a.shares) || a.id.localeCompare(b.id));
+  const list = [...by.values()].map(o => ({ ...o, views: o.viewAr + o.viewEn, reads: o.readAr + o.readEn, shares: o.share_whatsapp + o.share_telegram + o.share_x + o.share_facebook + o.share_native })).sort((a, b) => b.views + b.reads + b.shares - (a.views + a.reads + a.shares) || a.id.localeCompare(b.id));
   const sum = k => list.reduce((t, o) => t + o[k], 0);
-  return { start, end, list, totals: { reads: sum("reads"), readAr: sum("readAr"), readEn: sum("readEn"), shares: sum("shares"), copy: sum("copy"), print: sum("print") } };
+  return { start, end, list, totals: { views: sum("views"), viewAr: sum("viewAr"), viewEn: sum("viewEn"), reads: sum("reads"), readAr: sum("readAr"), readEn: sum("readEn"), shares: sum("shares"), copy: sum("copy"), print: sum("print") } };
 }
+const rate = (reads, views) => views ? arDigits(Math.min(100, Math.round(reads / views * 100))) + "٪" : "—";
 const articleSection = (a, link) => `<h2>المقالات والفتاوى — من ${esc(hijri(null, a.start))} إلى ${esc(hijri(null, a.end))}</h2>
-<p class="muted">القراءة = ٣٠ ثانية والصفحة ظاهرة. المشاركة = الضغط على زر المشاركة (لا نعرف إن أتمّها الزائر). يُحصى الإنجليزي والعربي منفصلين. أعداد مجهولة الهوية، وتبدأ من تاريخ تفعيل العدّاد.</p>
-<div class="cards"><div class="card"><b>${num(a.totals.reads)}</b><span>قراءات (عربي ${num(a.totals.readAr)} · English ${num(a.totals.readEn)})</span></div><div class="card"><b>${num(a.totals.shares)}</b><span>ضغطات مشاركة</span></div><div class="card"><b>${num(a.totals.copy)}</b><span>نسخ الرابط</span></div><div class="card"><b>${num(a.totals.print)}</b><span>طباعة</span></div></div>
-<div class="scroll" tabindex="0" role="region" aria-label="إحصاءات المقالات"><table><thead><tr><th>المقال</th><th>قراءات عربي</th><th>قراءات English</th>${AEV.slice(1).map(([, n]) => `<th>${n}</th>`).join("")}</tr></thead><tbody>${a.list.length ? a.list.map(o => `<tr><td><a href="/articles/${encodeURIComponent(o.id)}">${esc(o.title)}</a></td><td>${num(o.readAr)}</td><td>${num(o.readEn)}</td>${AEV.slice(1).map(([k]) => `<td>${num(o[k])}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${2 + AEV.length}" class="muted">لا بيانات في هذه الفترة.</td></tr>`}</tbody></table></div>
+<p class="muted">فتح الصفحة = مرة واحدة عند كل فتح. القراءة = ٣٠ ثانية والصفحة ظاهرة. نسبة القراءة = القراءات ÷ مرات الفتح. المشاركة = الضغط على زر المشاركة (لا نعرف إن أتمّها الزائر). يُحصى الإنجليزي والعربي منفصلين. أعداد مجهولة الهوية، وتبدأ من تاريخ تفعيل العدّاد (الفتح من تفعيله هو).</p>
+<div class="cards"><div class="card"><b>${num(a.totals.views)}</b><span>مرات الفتح (عربي ${num(a.totals.viewAr)} · English ${num(a.totals.viewEn)})</span></div><div class="card"><b>${num(a.totals.reads)}</b><span>قراءات (عربي ${num(a.totals.readAr)} · English ${num(a.totals.readEn)})</span></div><div class="card"><b>${rate(a.totals.reads, a.totals.views)}</b><span>نسبة القراءة</span></div><div class="card"><b>${num(a.totals.shares)}</b><span>ضغطات مشاركة</span></div><div class="card"><b>${num(a.totals.copy)}</b><span>نسخ الرابط</span></div><div class="card"><b>${num(a.totals.print)}</b><span>طباعة</span></div></div>
+<div class="scroll" tabindex="0" role="region" aria-label="إحصاءات المقالات"><table><thead><tr><th>المقال</th><th>فتح عربي</th><th>فتح English</th><th>قراءات عربي</th><th>قراءات English</th><th>نسبة القراءة</th>${AEV.slice(2).map(([, n]) => `<th>${n}</th>`).join("")}</tr></thead><tbody>${a.list.length ? a.list.map(o => `<tr><td><a href="/articles/${encodeURIComponent(o.id)}">${esc(o.title)}</a></td><td>${num(o.viewAr)}</td><td>${num(o.viewEn)}</td><td>${num(o.readAr)}</td><td>${num(o.readEn)}</td><td>${rate(o.reads, o.views)}</td>${AEV.slice(2).map(([k]) => `<td>${num(o[k])}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${4 + AEV.length}" class="muted">لا بيانات في هذه الفترة.</td></tr>`}</tbody></table></div>
 <p><a href="${link}">تنزيل CSV للمقالات</a></p>`;
 
 export async function analyticsPage(db, user, query) {

@@ -33,7 +33,8 @@ npx wrangler@4 d1 execute drwasiullah $W --command "delete from stats_daily; ins
 # article counters (table article_stats), relative to today (Makkah time); see tests/admin_analytics.mjs
 npx wrangler@4 d1 execute drwasiullah $W --command "delete from article_stats; insert into article_stats(day,article_id,lang,event,n) values
  ($D),'art-test-a','ar','read',6),($D),'art-test-a','ar','share_whatsapp',2),($D),'art-test-a','ar','copy',1),($D),'art-test-a','en','read',3),($D),'art-test-a','en','share_x',1),
- ($D,'-1 days'),'art-test-a','ar','read',2),($D,'-1 days'),'art-test-a','ar','print',1),($D,'-1 days'),'art-test-b','ar','read',1),($D,'-40 days'),'art-test-a','ar','read',10)" >/dev/null 2>&1
+ ($D,'-1 days'),'art-test-a','ar','read',2),($D,'-1 days'),'art-test-a','ar','print',1),($D,'-1 days'),'art-test-b','ar','read',1),($D,'-40 days'),'art-test-a','ar','read',10),
+ ($D),'art-test-a','ar','view',20),($D),'art-test-a','en','view',8),($D,'-1 days'),'art-test-a','ar','view',5),($D,'-1 days'),'art-test-b','ar','view',3),($D,'-40 days'),'art-test-a','ar','view',30)" >/dev/null 2>&1
 BASE=http://localhost:$PORT VIDEO_ID=$VIDEO_ID node --no-warnings tests/admin_analytics.mjs | grep -E "FAIL|passed|!!"
 BASE=http://localhost:$PORT SHOT=${SHOT:-} node tests/admin_analytics_axe.mjs | grep -E "FAIL|ok  |FAILED"
 # reports: fixtures (an undated lesson, a duplicate number, a draft, a formula-looking title, an empty series), see tests/reports_fixtures.sql
