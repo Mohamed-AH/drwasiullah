@@ -59,6 +59,7 @@ check("CSV cells that could run as formulas are neutralised, quotes escaped", ce
 h = await html("/analytics");
 const ac = (/<h2>المقالات والفتاوى[\s\S]*$/.exec(h) || [""])[0], acards = cards(ac);
 check("articles section (30 days): reads 12 (ar 9, English 3), shares 3, copies 1, prints 1", acards.length === 4 && acards[0].n === num(12) && acards[0].t.includes(num(9)) && acards[0].t.includes(num(3)) && acards[1].n === num(3) && acards[2].n === num(1) && acards[3].n === num(1), JSON.stringify(acards));
+check("articles section heading shows the period in Hijri, no Gregorian ISO dates", /<h2>المقالات والفتاوى — من [^<]*هـ[^<]* إلى [^<]*هـ/.test(ac) && !/<h2>المقالات والفتاوى[^<]*\d{4}-\d{2}-\d{2}/.test(ac), (/<h2>المقالات والفتاوى[^<]*/.exec(ac) || [""])[0]);
 const trA = (/<tr><td><a href="\/articles\/art-test-a">[\s\S]*?<\/tr>/.exec(ac) || [""])[0];
 check("per-article row: ar reads 8, en reads 3, copy 1, print 1, whatsapp 2, x 1 (the 40-day-old row is outside the period)", [8, 3, 1, 1, 2, 0, 1, 0, 0].every(n => trA.includes(`<td>${num(n)}</td>`)) && !trA.includes(num(18)), trA);
 check("the quieter article is listed after it", ac.indexOf("art-test-a") < ac.indexOf("art-test-b") && ac.includes("art-test-b"));

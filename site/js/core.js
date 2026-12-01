@@ -346,7 +346,7 @@ export const isFlat = secId => seriesIn(secId).length === 1;   // a section with
 /* every internal link goes through here: the language prefix ("" for Arabic, "/en", "/ur") comes from the page being rendered */
 export const href = {
   home: () => langPrefix() + "/", library: () => langPrefix() + "/library/", books: () => langPrefix() + "/books/", about: () => langPrefix() + "/about/",
-  schedule: () => langPrefix() + "/schedule/", news: () => langPrefix() + "/news/", articles: () => langPrefix() + "/articles/",
+  schedule: () => langPrefix() + "/schedule/", news: () => langPrefix() + "/news/", contact: () => langPrefix() + "/contact/", articles: () => langPrefix() + "/articles/",
   article: id => `${langPrefix()}/article/${encodeURIComponent(id)}/`,
   articleEn: id => `/en/article/${encodeURIComponent(id)}/`,
   series: id => `${langPrefix()}/series/${encodeURIComponent(id)}/`,
