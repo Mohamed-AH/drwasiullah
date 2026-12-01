@@ -82,7 +82,7 @@ async function articleStats(db, p) {
   const sum = k => list.reduce((t, o) => t + o[k], 0);
   return { start, end, list, totals: { reads: sum("reads"), readAr: sum("readAr"), readEn: sum("readEn"), shares: sum("shares"), copy: sum("copy"), print: sum("print") } };
 }
-const articleSection = (a, link) => `<h2>المقالات والفتاوى — ${esc(arDigits(a.start))} إلى ${esc(arDigits(a.end))}</h2>
+const articleSection = (a, link) => `<h2>المقالات والفتاوى — من ${esc(hijri(null, a.start))} إلى ${esc(hijri(null, a.end))}</h2>
 <p class="muted">القراءة = ٣٠ ثانية والصفحة ظاهرة. المشاركة = الضغط على زر المشاركة (لا نعرف إن أتمّها الزائر). يُحصى الإنجليزي والعربي منفصلين. أعداد مجهولة الهوية، وتبدأ من تاريخ تفعيل العدّاد.</p>
 <div class="cards"><div class="card"><b>${num(a.totals.reads)}</b><span>قراءات (عربي ${num(a.totals.readAr)} · English ${num(a.totals.readEn)})</span></div><div class="card"><b>${num(a.totals.shares)}</b><span>ضغطات مشاركة</span></div><div class="card"><b>${num(a.totals.copy)}</b><span>نسخ الرابط</span></div><div class="card"><b>${num(a.totals.print)}</b><span>طباعة</span></div></div>
 <div class="scroll" tabindex="0" role="region" aria-label="إحصاءات المقالات"><table><thead><tr><th>المقال</th><th>قراءات عربي</th><th>قراءات English</th>${AEV.slice(1).map(([, n]) => `<th>${n}</th>`).join("")}</tr></thead><tbody>${a.list.length ? a.list.map(o => `<tr><td><a href="/articles/${encodeURIComponent(o.id)}">${esc(o.title)}</a></td><td>${num(o.readAr)}</td><td>${num(o.readEn)}</td>${AEV.slice(1).map(([k]) => `<td>${num(o[k])}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${2 + AEV.length}" class="muted">لا بيانات في هذه الفترة.</td></tr>`}</tbody></table></div>
