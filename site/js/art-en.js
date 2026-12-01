@@ -12,6 +12,7 @@ if (themeBtn) {
 }
 const id = document.querySelector("[data-aid]")?.dataset.aid;
 const tr = e => { try { if (/^[a-z0-9][a-z0-9-]{1,59}$/.test(id || "")) navigator.sendBeacon("/api/aevent", new Blob([JSON.stringify({ a: id, l: "en", e })], { type: "text/plain" })); } catch { /* counting must never break the page */ } };   // anonymous article counters, see /api/aevent
+tr("view");
 const msg = $("#art-msg"), sh = $("[data-share]");
 if (sh && navigator.share) { sh.hidden = false; sh.addEventListener("click", () => { tr("share_native"); navigator.share({ title: sh.dataset.title, text: sh.dataset.text, url: location.origin + location.pathname }).catch(() => {}); }); }
 document.querySelectorAll("a.sh").forEach(a => a.addEventListener("click", () => { const n = (a.className.match(/\bsh-(whatsapp|telegram|x|facebook)\b/) || [])[1]; if (n) tr("share_" + n); }));

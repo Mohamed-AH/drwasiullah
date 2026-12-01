@@ -78,8 +78,9 @@ if (ART) {
   const junk = [await asend({ a: "no-such-article", l: "ar", e: "read" }), await asend({ a: ART, l: "fr", e: "read" }), await asend({ a: ART, l: "ar", e: "hack" }), await asend({ a: "A B", l: "ar", e: "read" }), await asend("not json")];
   check("unknown article / bad language / bad kind / bad id / junk: 204 but nothing stored", junk.every(x => x.status === 204) && JSON.stringify(arows()) === before, before);
   check("cross-site refused (403), GET refused (405), oversized refused (413)", (await asend({ a: ART, l: "ar", e: "read" }, { "sec-fetch-site": "cross-site", origin: "https://evil.example" })).status === 403 && (await fetch(BASE + "/api/aevent")).status === 405 && (await asend("x".repeat(500), { "content-length": "500" })).status === 413);
+  check("«view» is an accepted kind and is stored", (await asend({ a: ART, l: "ar", e: "view" })).status === 204 && (arows().find(x => x.lang === "ar" && x.event === "view") || {}).n === 1, JSON.stringify(arows()));
   const ar0 = arows();
-  check("stored: ar read 2 in one row, en share_x 1 (languages are separate)", (ar0.find(x => x.lang === "ar" && x.event === "read") || {}).n === 2 && (ar0.find(x => x.lang === "en" && x.event === "share_x") || {}).n === 1 && ar0.length === 2, JSON.stringify(ar0));
+  check("stored: ar read 2 in one row, en share_x 1, ar view 1 (languages are separate)", (ar0.find(x => x.lang === "ar" && x.event === "read") || {}).n === 2 && (ar0.find(x => x.lang === "en" && x.event === "share_x") || {}).n === 1 && ar0.length === 3, JSON.stringify(ar0));
 
   const b2 = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium", args: ["--no-sandbox"] });
   async function artSession() {
@@ -96,16 +97,16 @@ if (ART) {
     const a = await artSession();
     await a.p.goto(BASE + url); await a.p.waitForSelector("[data-share]:not([hidden])");   // the page script has run (the Arabic page wires itself after its data loaded)
     await a.p.clock.runFor(20000);
-    check(`${lang}: no «read» before 30 seconds`, a.events.length === 0, JSON.stringify(a.events));
+    check(`${lang}: one «view» when the page opens, no «read» before 30 seconds`, a.events.length === 1 && a.events[0].e === "view" && a.events[0].l === lang && a.events[0].a === ART && Object.keys(a.events[0]).sort().join() === "a,e,l", JSON.stringify(a.events));
     await a.p.clock.runFor(12000);
-    check(`${lang}: one «read» after 30 seconds, never twice`, a.events.length === 1 && a.events[0].e === "read" && a.events[0].l === lang && a.events[0].a === ART && Object.keys(a.events[0]).sort().join() === "a,e,l", JSON.stringify(a.events));
+    check(`${lang}: one «read» after 30 seconds, never twice`, a.events.length === 2 && a.events[1].e === "read" && a.events[1].l === lang && a.events[1].a === ART && Object.keys(a.events[1]).sort().join() === "a,e,l", JSON.stringify(a.events));
     await a.p.clock.runFor(40000);
-    check(`${lang}: still one «read» a minute later`, a.events.length === 1, JSON.stringify(a.events));
+    check(`${lang}: still one «view» and one «read» a minute later`, a.events.length === 2, JSON.stringify(a.events));
     await a.p.click("[data-share]");
     for (const n of ["whatsapp", "telegram", "x", "facebook"]) await a.p.click(`a.sh-${n}`, { noWaitAfter: true });
     await a.p.click("[data-copy]"); await a.p.click("[data-print]");
     await a.p.waitForTimeout(600);
-    check(`${lang}: native share, WhatsApp, Telegram, X, Facebook, copy and print each send one event with the page language`, JSON.stringify(a.events.map(x => x.e).sort()) === JSON.stringify([...ALL].sort()) && a.events.every(x => x.l === lang && x.a === ART), JSON.stringify(a.events.map(x => x.e + ":" + x.l)));
+    check(`${lang}: native share, WhatsApp, Telegram, X, Facebook, copy and print each send one event with the page language`, JSON.stringify(a.events.map(x => x.e).sort()) === JSON.stringify([...ALL, "view"].sort()) && a.events.every(x => x.l === lang && x.a === ART), JSON.stringify(a.events.map(x => x.e + ":" + x.l)));
     await a.ctx.close();
   }
   {
@@ -114,11 +115,11 @@ if (ART) {
     await a.p.clock.runFor(10000);
     await a.p.click(".crumb a"); await a.p.waitForFunction(() => location.pathname === "/");   // client-side navigation away after 10 s
     await a.p.clock.runFor(60000);
-    check("leaving the article before 30 seconds (client-side navigation) cancels the «read»", a.events.length === 0, JSON.stringify(a.events));
+    check("leaving the article before 30 seconds (client-side navigation) cancels the «read» (only the «view» was sent)", a.events.length === 1 && a.events[0].e === "view", JSON.stringify(a.events));
     await a.ctx.close();
   }
   const fin = arows(), nAr = e => (fin.find(x => x.lang === "ar" && x.event === e) || {}).n, nEn = e => (fin.find(x => x.lang === "en" && x.event === e) || {}).n;
-  check("stored after the browser runs: every kind of event exists for both pages; Arabic reads 3 (2 direct + 1), English reads 1", ALL.every(e => nAr(e) >= 1 && nEn(e) >= 1) && nAr("read") === 3 && nEn("read") === 1, JSON.stringify(fin));
+  check("stored after the browser runs: every kind of event exists for both pages; Arabic reads 3 (2 direct + 1), English reads 1", [...ALL, "view"].every(e => nAr(e) >= 1 && nEn(e) >= 1) && nAr("read") === 3 && nEn("read") === 1 && nAr("view") >= 3, JSON.stringify(fin));
   await b2.close();
 }
 await browser.close();

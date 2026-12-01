@@ -185,6 +185,7 @@ function wire(p, byNavigation) {
 // An article page: copy the link, print, share; anonymous counters (a «read» = 30 seconds with the page visible).
 function wireArticle() {
   const msg = app.querySelector("#art-msg"), sh = app.querySelector("[data-share]"), id = app.querySelector("[data-aid]")?.dataset.aid, tr = e => trackArticle(id, e, "ar");
+  tr("view");
   if (sh && navigator.share) { sh.hidden = false; sh.addEventListener("click", () => { tr("share_native"); navigator.share({ title: sh.dataset.title, text: sh.dataset.text, url: location.origin + location.pathname }).catch(() => {}); }); }   // the phone's own share sheet (WhatsApp, Telegram, …); no third-party script
   app.querySelectorAll("a.sh").forEach(a => a.addEventListener("click", () => { const n = (a.className.match(/\bsh-(whatsapp|telegram|x|facebook)\b/) || [])[1]; if (n) tr("share_" + n); }));
   app.querySelector("[data-print]")?.addEventListener("click", () => { tr("print"); window.print(); });

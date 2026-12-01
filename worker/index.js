@@ -67,9 +67,9 @@ async function countEvent(request, env, url) {
   return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
 }
 
-/* POST /api/aevent {a, l, e}: anonymous article counters (table article_stats): a = article id, l = "ar" | "en" (which page), e = read (30 s on the page) | copy | print | share_*.
+/* POST /api/aevent {a, l, e}: anonymous article counters (table article_stats): a = article id, l = "ar" | "en" (which page), e = view (page opened) | read (30 s on the page) | copy | print | share_*.
    Same rules as /api/event: same-origin only, only articles that are published (ids come from the static /data/articles.json, cached 5 min per isolate), always 204, nothing about the visitor is kept. */
-const AEVENTS = ["read", "copy", "print", "share_native", "share_whatsapp", "share_telegram", "share_x", "share_facebook"];
+const AEVENTS = ["view", "read", "copy", "print", "share_native", "share_whatsapp", "share_telegram", "share_x", "share_facebook"];
 let ARTICLE_IDS = { at: 0, ids: new Set() };
 async function articleIds(env, url) {
   if (Date.now() - ARTICLE_IDS.at < 300e3 && ARTICLE_IDS.at) return ARTICLE_IDS.ids;
