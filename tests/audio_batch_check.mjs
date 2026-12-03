@@ -153,6 +153,9 @@ else {
     check("cutArgs: no removal = -ss/-to + -af; removal = sample-exact atrim + concat (no aselect, no -ss)", a.pre.join(" ") === "-ss 5 -to 50" && a.filter.join(" ") === "-af X" && b.pre.length === 0 && b.filter[0] === "-filter_complex" && /atrim=start_sample=220500:end_sample=882000/.test(b.filter[1]) && /atrim=start_sample=1323000,asetpts/.test(b.filter[1]) && /concat=n=2/.test(b.filter[1]) && !/aselect/.test(b.filter[1])); }
 }
 
+{ const c = cutArgs({ start: 199, end: null, remove: [] }, "X"), d = cutArgs({ start: null, end: 300, remove: [] }, "X"), e = cutArgs(null, "X");
+  check("cutArgs: a start cut with no end uses sample-exact atrim, never input -ss (ffmpeg 6.1 hang with mp3 + loudnorm); end-only and no cut stay plain", c.pre.length === 0 && c.filter[0] === "-filter_complex" && /atrim=start_sample=8775900,asetpts/.test(c.filter[1]) && !/end_sample/.test(c.filter[1]) && d.pre.join(" ") === "-to 300" && e.pre.length === 0 && e.filter.join(" ") === "-af X"); }
+
 /* ───── ffmpeg output ───── */
 const ff = spawnSync("ffmpeg", ["-version"]).status === 0;
 if (!ff) console.log("SKIP conversion checks: ffmpeg not found");

@@ -45,6 +45,21 @@ b.prepare("INSERT INTO banners (text,kind) VALUES ('new after restore','info')")
 check("new rows after a restore get fresh ids (no clash)", b.prepare("SELECT MAX(id) m FROM banners").get().m > 9);
 let err = ""; try { run("restore-live", "--site", path.join(tmp, "empty"), "--out", path.join(tmp, "x.sql")); } catch (e) { err = String(e.stderr || e); }
 check("restore-live refuses a folder without the backup files", /no data\/banners\.json/.test(err), err.slice(0, 200));
+/* `verify --site backup --all`: a backup keeps drafts and the translation's status/reviewed flags (found 2026-12-03: the nightly job failed on data/articles.json once such a draft existed) */
+{
+  const bk = path.join(tmp, "bk2"); fs.mkdirSync(path.join(bk, "data"), { recursive: true });
+  fs.copyFileSync("site/catalogue.json", path.join(bk, "catalogue.json"));
+  for (const f of fs.readdirSync("site/data").filter(x => x.endsWith(".json"))) fs.copyFileSync(path.join("site/data", f), path.join(bk, "data", f));
+  for (const f of files) fs.copyFileSync(path.join(out, f), path.join(bk, f));                // a backup also holds the live files (banners, announcements)
+  const art = JSON.parse(fs.readFileSync(path.join(bk, "data/articles.json"), "utf8").replace(/^\uFEFF/, ""));
+  art.articles.push({ id: "draft-test", title: "مسودة", kind: "fatwa", body: "نص", status: "draft" }, { id: "tr-test", title: "منشور", kind: "fatwa", body: "نص", translations: { en: { title: "T", body: "B", status: "draft", reviewed: false } } });
+  fs.writeFileSync(path.join(bk, "data/articles.json"), JSON.stringify(art));
+  let ok = "", bad2 = "";
+  try { ok = run("verify", "--site", bk, "--all"); } catch (e) { ok = "ERR " + (e.stdout || "") + (e.stderr || ""); }
+  check("verify --all: a backup with a draft article and an unapproved translation still reproduces byte for byte", /parity ok/.test(ok), ok.split("\n").filter(l => /DIFF|!!|ERR/.test(l)).join(" | ").slice(0, 400));
+  try { run("verify", "--site", bk); } catch (e) { bad2 = String(e.stdout || "") + String(e.stderr || ""); }
+  check("verify without --all flags that same backup (it compares with the published-only export), so the flag is needed for backups", /DIFF data\/articles\.json/.test(bad2), bad2.slice(-200));
+}
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(bad ? `${bad} FAILED` : "all backup/restore checks passed");
 process.exit(bad ? 1 : 0);
