@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           node --no-warnings scripts/db.mjs export --from-sql "$RUNNER_TEMP/d1.sql" --out backup --all
-          node --no-warnings scripts/db.mjs verify --site backup
+          node --no-warnings scripts/db.mjs verify --site backup --all
       - name: Encrypted full copy to Backblaze B2
         shell: bash
         run: |

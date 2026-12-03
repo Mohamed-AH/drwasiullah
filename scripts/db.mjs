@@ -5,7 +5,7 @@
    node scripts/db.mjs export --out DIR [--from-sql dump.sql | --db file.sqlite] [--all] [--only data/library.json,...]
                                                                     database -> the same data files (published rows only, unless --all)
    node scripts/db.mjs mirror-catalogue [--site site] [--out db/mirror.sql]   SQL that refreshes the database's copy of the YouTube catalogue after the daily sync
-   node scripts/db.mjs verify [--site site]                         seed -> scratch database -> export -> byte-compare with the files in git
+   node scripts/db.mjs verify [--site site] [--all]                        seed -> scratch database -> export -> byte-compare with the files in git
    node scripts/db.mjs restore-live [--site backup] [--out db/restore-live.sql]   SQL that puts the backed-up banners and announcements back (see docs/restore-guide.md)
 
    `export --from-sql` reads the dump written by `wrangler d1 export`, so the same code serves the nightly backup and (later) Publish. */
@@ -198,11 +198,12 @@ function scratchDb() {
 const arg = (name, dflt) => { const i = process.argv.indexOf("--" + name); return i < 0 ? dflt : process.argv[i + 1]; };
 const flag = name => process.argv.includes("--" + name);
 
-function verify(siteDir) {
+function verify(siteDir, all = false) {      // all = the folder is a BACKUP (written with `export --all`: drafts, hidden rows and translation status included), so compare against the full export
   const db = scratchDb();
   db.exec(seedSql(siteDir));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dbverify-"));
-  const written = exportFiles(db, tmp);
+  const LIVE_FILES = ["data/banners.json", "data/announcements.json"];          // written by `export --all`, restored by `restore-live` (not by seeding): not part of the byte-for-byte check
+  const written = exportFiles(db, tmp, { all }).filter(n => !LIVE_FILES.includes(n));
   let bad = 0;
   for (const name of written) {
     const EMPTY = { "data/overrides.json": '{"lessons":{},"series":{}}', "data/order.json": "{}" };
@@ -244,7 +245,7 @@ if (cmd === "seed") {
   const site = path.resolve(arg("site", path.join(ROOT, "backup"))), out = path.resolve(arg("out", path.join(ROOT, "db", "restore-live.sql")));
   try { fs.writeFileSync(out, restoreLiveSql(site)); console.log(`wrote ${out}`); } catch (e) { console.error(e.message); process.exit(1); }
 } else if (cmd === "verify") {
-  verify(path.resolve(arg("site", path.join(ROOT, "site"))));
+  verify(path.resolve(arg("site", path.join(ROOT, "site"))), flag("all"));
 } else {
   console.error("usage: node scripts/db.mjs seed | export | verify | mirror-catalogue | restore-live   (see the header of this file)");
   process.exit(2);

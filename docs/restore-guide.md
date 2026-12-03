@@ -78,7 +78,7 @@ Use when Time Travel can't help: the mistake is older than 7 days, the data is c
    (Afterwards, undo that with `git checkout HEAD -- backup`.) Published-only copy of an older state also exists in `site/data/` history, but the backup is better because it includes drafts and hidden items.
 2. **Check the backup is intact** (works offline, takes seconds):
    ```
-   node --no-warnings scripts/db.mjs verify --site backup
+   node --no-warnings scripts/db.mjs verify --site backup --all
    ```
    It must end with `parity ok: the database reproduces every data file byte for byte` and prints row counts (for example `series 31, lessons 3300, books 24`). If it does not, pick another day's backup (step 1).
 3. **Only if the database itself was deleted** — create it again:
@@ -139,7 +139,7 @@ For an item that was only **hidden by mistake**: set its status back to «منش
 
 ## F. Keep the backup healthy (5 minutes a month)
 1. GitHub → Actions → **«D1 backup»**: the last run is green and recent; `backup/` shows a recent commit (`D1 backup YYYY-MM-DD`). If it fails, the usual cause is the Cloudflare token (needs permission **D1 Edit**) or its expiry — renew it (d1-setup.md).
-2. Run `node --no-warnings scripts/db.mjs verify --site backup` after a `git pull`: `parity ok` means the backup can be restored.
+2. Run `node --no-warnings scripts/db.mjs verify --site backup --all` after a `git pull`: `parity ok` means the backup can be restored.
 3. Keep a private copy of: the list of team emails (and roles), the Access policy, where each secret came from (admin-setup.md).
 4. Don't rehearse Time Travel on the live database. To practise B safely, run steps 1, 2 and 4 and look at `db/seed.sql`, or restore into a throw-away copy of the database name (`wrangler d1 create drwasiullah-test`, point a scratch config at it) — never at `drwasiullah`.
 
