@@ -247,12 +247,13 @@ export const keptSeconds = (segs, total) => segs.reduce((n, [a, b]) => n + Math.
 
 /* ffmpeg arguments that cut the original and then apply `tail` (the rest of the filter chain, e.g. "loudnorm=...").
    -> { pre: [input options], filter: [filter arguments] }
-   Without removed stretches: plain input -ss / -to (proven everywhere).
+   Without removed stretches and without a start cut: plain input -to (or nothing). A START cut with no end is done with atrim too, never with input -ss:
+   with ffmpeg 6.1 an mp3 read with an input -ss and no -to plus loudnorm finished writing the file and then NEVER exited (found 2026-12-03 on a 7-minute mp3).
    With removed stretches: the pieces are cut by SAMPLE COUNT (atrim start_sample/end_sample) and joined with concat. The earlier method
    (aselect on the timestamp `t`) is silently ignored by some current ffmpeg builds (2025), which left the quiet stretches in the file. */
 export function cutArgs(trim, tail, SR = 44100) {
   const t = trim || {}, rm = t.remove || [];
-  if (!rm.length) return { pre: [...(t.start != null ? ["-ss", String(t.start)] : []), ...(t.end != null ? ["-to", String(t.end)] : [])], filter: ["-af", tail] };
+  if (!rm.length && !(t.start != null && t.end == null)) return { pre: [...(t.start != null ? ["-ss", String(t.start)] : []), ...(t.end != null ? ["-to", String(t.end)] : [])], filter: ["-af", tail] };
   const segs = keepSegments(t.start, t.end, rm), n = segs.length, smp = x => Math.round(x * SR);
   const cut = ([a, b]) => `atrim=start_sample=${smp(a)}${b == null ? "" : `:end_sample=${smp(b)}`},asetpts=N/SR/TB`;
   let g;

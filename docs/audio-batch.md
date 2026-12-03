@@ -1,5 +1,7 @@
 # Uploading many recordings at once — `tools/audio_batch.mjs`
 
+> **Handover runbook (step by step, with what you should see after each command, and the silence / prayer-break procedure): `docs/runbooks/audio-ingest.en.md`** (Arabic: `audio-ingest.ar.md`). This file is the technical reference.
+
 For a folder of many lessons (like the 37 files of Oct 2026) use this tool instead of the portal's upload screen. It **optimises** the audio (the portal cannot), puts it in R2, and registers the lessons in the database. **It never publishes**: the lessons wait under «التغييرات غير المنشورة» in the portal until you press Publish.
 For one or two files the portal screen is still the easiest way (`docs/admin-manual.md`).
 
