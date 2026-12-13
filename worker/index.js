@@ -1,11 +1,13 @@
 // Cloudflare Worker that sits in front of the static site. It answers ONE route, /health, for uptime monitors (UptimeRobot etc.);
 // every other path is served by the static assets exactly as before (wrangler.jsonc: assets.run_worker_first = ["/health"]).
 //
-//   GET/HEAD https://drwasiullah.com/health  ->  200 {"status":"ok",...}  when all four checks pass
+//   GET/HEAD https://drwasiullah.com/health  ->  200 {"status":"ok",...}  when all five checks pass
 //                                              503 {"status":"fail",...}  when any fails (so a plain "HTTP 200" monitor works too;
 //                                                                         a keyword monitor can look for "status":"ok")
-// The four checks: home (the page itself), sitemap, data (library.json and catalogue.json parse and hold a sane number of lessons),
-// media (an audio file on media.drwasiullah.com answers AND allows the site's origin via CORS). Results are remembered for 30 s so a
+// The five checks: home (the page itself), sitemap, data (library.json and catalogue.json parse and hold a sane number of lessons),
+// media (an audio file on media.drwasiullah.com answers AND allows the site's origin via CORS), d1 (the database binding answers `SELECT 1`;
+// the admin portal, /api/event, /api/live and the counters all depend on it). When the data check passes the body also carries
+// "lessons": {"audio": N, "video": N} (library.json / catalogue.json lesson counts) for dashboards. Results are remembered for 30 s so a
 // burst of requests cannot hammer the sources. (www.drwasiullah.com is NOT checked here: a Worker that fetches another hostname of its own
 // zone is sent to the plain origin and gets a 522. Monitor www with a separate external monitor, see docs/health-check.md.)
 const SITE = "https://drwasiullah.com";
@@ -15,10 +17,12 @@ const TIMEOUT_MS = 8000, CACHE_MS = 30000;
 let memo = null;
 
 const timed = (url, init = {}) => fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+const raced = (p, ms) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(`no answer within ${ms / 1000} s`)), ms); })]).finally(() => clearTimeout(t)); };   // D1 calls take no AbortSignal: give up after the same timeout as the fetches
 const guard = async fn => { try { return await fn(); } catch (e) { return { ok: false, detail: `${e.name || "Error"}: ${e.message || e}`.slice(0, 160) }; } };
 
-export async function runChecks(env, fetcher = timed) {
-  const [home, sitemap, data, media] = await Promise.all([
+export async function runChecks(env, fetcher = timed, timeoutMs = TIMEOUT_MS) {
+  let lessons = null;                                                                  // set by the data check when it passes; left out of the body otherwise
+  const [home, sitemap, data, media, d1] = await Promise.all([
     guard(async () => {
       const r = await env.ASSETS.fetch(new Request(SITE + "/")); const t = await r.text();
       return r.status === 200 && t.includes("وصي الله") /* i18n-allow */ ? { ok: true, detail: "200" } : { ok: false, detail: `HTTP ${r.status}${r.status === 200 ? ", expected text missing" : ""}` };
@@ -31,6 +35,7 @@ export async function runChecks(env, fetcher = timed) {
       const [a, b] = await Promise.all([env.ASSETS.fetch(new Request(SITE + "/data/library.json")), env.ASSETS.fetch(new Request(SITE + "/catalogue.json"))]);
       if (a.status !== 200 || b.status !== 200) return { ok: false, detail: `HTTP ${a.status} / ${b.status}` };
       const lib = await a.json(), cat = await b.json(); const nl = (lib.lessons || []).length, nv = (cat.lessons || []).length;
+      if (nl >= 2000 && nv >= 900) lessons = { audio: nl, video: nv };
       return nl >= 2000 && nv >= 900 ? { ok: true, detail: `${nl} audio lessons, ${nv} video lessons` } : { ok: false, detail: `${nl} audio lessons (expected >= 2000), ${nv} video lessons (expected >= 900)` };
     }),
     guard(async () => {
@@ -41,9 +46,16 @@ export async function runChecks(env, fetcher = timed) {
       if (cors !== MEDIA_ORIGIN && cors !== "*") return { ok: false, detail: "answers, but no CORS header (purge the Cloudflare cache; see docs/mirror-setup.md)" };
       return { ok: true, detail: `${r.status}, CORS ok` };
     }),
+    guard(async () => {
+      if (!env.DB) return { ok: false, detail: "no DB binding" };
+      const t0 = Date.now(), row = await raced(env.DB.prepare("SELECT 1 AS ok").first(), timeoutMs);
+      return row && row.ok === 1 ? { ok: true, detail: `${Date.now() - t0} ms` } : { ok: false, detail: "unexpected answer to SELECT 1" };
+    }),
   ]);
-  const checks = { home, sitemap, data, media };
-  return { status: Object.values(checks).every(c => c.ok) ? "ok" : "fail", time: new Date().toISOString(), checks };
+  const checks = { home, sitemap, data, media, d1 };
+  const body = { status: Object.values(checks).every(c => c.ok) ? "ok" : "fail", time: new Date().toISOString(), checks };
+  if (data.ok && lessons) body.lessons = lessons;
+  return body;
 }
 
 /* POST /api/event {id, e}: anonymous counters in D1 (table stats_daily). Same-origin only; only lessons that exist are counted; always answers 204
