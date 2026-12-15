@@ -41,6 +41,7 @@ export const AR = {
   "brand.name": B.name, "brand.dua": B.dua, "brand.officialPre": B.officialPre, "brand.fullName": B.fullName, "brand.role": B.role,
   "brand.nameFull": B.nameFull, "brand.official": B.official,
   "brand.small": "الموقع الرسمي · دروس الشيخ وصي الله عباس",
+  "pwa.short": "موقع الشيخ وصي الله",
   "brand.aria": p => `${p.name} — الرئيسية`,
   "ld.siteAlt": ["الموقع الرسمي للشيخ وصي الله عباس", "دروس الشيخ وصي الله عباس"],
   "ld.personAlt": ["وصي الله بن محمد عباس", "وصي الله عباس", "الشيخ وصي الله عباس"],
