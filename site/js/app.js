@@ -348,7 +348,7 @@ addEventListener("keydown", e => {
 
 const root = document.documentElement, themeBtn = $("#theme");
 const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
-const paintTheme = () => { themeBtn.innerHTML = ic(isDark() ? "sun" : "moon", 20); themeBtn.setAttribute("aria-label", t(isDark() ? "nav.toLight" : "nav.toDark")); };
+const paintTheme = () => { const m = document.getElementById("m-theme"); if (m) m.setAttribute("content", isDark() ? "#0f131b" : "#f1e5c8"); themeBtn.innerHTML = ic(isDark() ? "sun" : "moon", 20); themeBtn.setAttribute("aria-label", t(isDark() ? "nav.toLight" : "nav.toDark")); };
 themeBtn.addEventListener("click", () => { root.dataset.theme = isDark() ? "light" : "dark"; try { localStorage.setItem("theme", root.dataset.theme); } catch {} paintTheme(); });
 paintTheme();
 
