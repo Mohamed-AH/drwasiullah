@@ -128,7 +128,8 @@ function home() {
     <div class="tiles">${vis.map(s => tile(s, sectionCount(s.id))).join("")}</div>`,
     shelf: () => `<div class="sec"><h2>${hd("shelf", t("home.shelf"))}</h2><a href="${href.library()}">${t("home.allSections")} ${ic("chevron-left", 15)}</a></div>
     ${shelf(top)}`,
-    latest: () => `<div class="sec"><h2>${hd("latest", t("home.latest"))}</h2><a href="${href.search()}">${t("home.all")} ${ic("chevron-left", 15)}</a></div>
+    latest: () => `<div id="dj-live"></div>
+    <div class="sec"><h2>${hd("latest", t("home.latest"))}</h2><a href="${href.search()}">${t("home.all")} ${ic("chevron-left", 15)}</a></div>
     <div class="grid">${latest.map(lessonCard).join("")}</div>`,
   };
   const html = hero + "\n    " + state.home.blocks.filter(b => b.on).map(b => block[b.id]()).filter(Boolean).join("\n    ");
