@@ -64,13 +64,13 @@ fs.cpSync(SRC, OUT, { recursive: true, filter: s => !unused(path.relative(SRC, s
 /* App icon + "add to home screen" tags (iOS and Android) and the web app manifest. The label under the icon is the dictionary key pwa.short. No service worker on purpose:
    pages must never be served stale after a Publish, and offline use is not needed. */
 setLang("ar");
-const PWA_SHORT = t("pwa.short"), PWA_NAME = t("brand.official"), PWA_DESC = t("home.desc");
-const PWAHEAD = `
+const PWA_SHORT = t("pwa.short"), PWA_NAME = t("brand.official"), PWA_DESC = t("home.desc");           // the manifest is one file: Arabic
+const pwaHead = () => `
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="application-name" content="${PWA_SHORT}">
-<meta name="apple-mobile-web-app-title" content="${PWA_SHORT}">
+<meta name="application-name" content="${t("pwa.short")}">
+<meta name="apple-mobile-web-app-title" content="${t("pwa.short")}">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">`;
@@ -86,7 +86,7 @@ const FONTS = {
 };
 const langHead = l => (enabled.length > 1 ? `\n<link rel="stylesheet" href="/lang-ui.css">` : "") + (fs.existsSync(path.join(SRC, `lang-${l}.css`)) ? `\n<link rel="stylesheet" href="/lang-${l}.css">` : "");   // per-language CSS/fonts; a site with Arabic only gets nothing extra
 const htmlAttr = enabled.length > 1 ? ` data-langs="${enabled.join(",")}" data-indexed="${indexed.join(",")}"` : "";
-const render = p => { setLang(p.lang); return fill(shell, { PWAHEAD, LANG: p.lang, DIR: LANG_META[p.lang].dir, HTMLATTR: htmlAttr, LANGINIT: indexed.length > 1 ? `\n<script src="/js/lang-init.js"></script>` : "", FONTS: FONTS[p.lang] || FONTS.ar, LANGHEAD: langHead(p.lang), SKIP: t("skip"),
+const render = p => { setLang(p.lang); return fill(shell, { PWAHEAD: pwaHead(), LANG: p.lang, DIR: LANG_META[p.lang].dir, HTMLATTR: htmlAttr, LANGINIT: indexed.length > 1 ? `\n<script src="/js/lang-init.js"></script>` : "", FONTS: FONTS[p.lang] || FONTS.ar, LANGHEAD: langHead(p.lang), SKIP: t("skip"),
   HEAD: headHtml(p), TOP: chromeTop(p.nav, p.status === 200 ? p.path : "/"), MAIN: p.html, FOOT: footer(p.status === 200 ? p.path : "/"), BOTTOM: chromeBottom(p.nav), ROUTE: p.path }); };
 const write = (rel, html) => { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
 const MEDIA = readJSON("data/media.json", true);
@@ -129,7 +129,7 @@ for (const id of articleEnIds()) {
   const r = `/en/article/${id}/`, p = resolve(r);
   if (p.status !== 200 || p.lang !== "en") { console.error("!! English article did not resolve:", r); bad++; continue; }
   const a = state.articles.find(x => x.id === id);
-  write(r.replace(/^\//, "") + "index.html", fill(shell, { PWAHEAD, LANG: "en", DIR: "ltr", HTMLATTR: "", LANGINIT: "", FONTS: EN_FONTS, LANGHEAD: `\n<link rel="stylesheet" href="/art-en.css">`, SKIP: "Skip to content", HEAD: headHtml(p), TOP: chromeTopEn(a), MAIN: p.html, FOOT: footerEn(), BOTTOM: "", ROUTE: r }).replace('<script type="module" src="/js/app.js"></script>', '<script type="module" src="/js/art-en.js"></script>'));
+  write(r.replace(/^\//, "") + "index.html", fill(shell, { PWAHEAD: pwaHead(), LANG: "en", DIR: "ltr", HTMLATTR: "", LANGINIT: "", FONTS: EN_FONTS, LANGHEAD: `\n<link rel="stylesheet" href="/art-en.css">`, SKIP: "Skip to content", HEAD: headHtml(p), TOP: chromeTopEn(a), MAIN: p.html, FOOT: footerEn(), BOTTOM: "", ROUTE: r }).replace('<script type="module" src="/js/app.js"></script>', '<script type="module" src="/js/art-en.js"></script>'));
   total++; indexable.push({ path: r, alts: alternates(p) });
 }
 setLang("ar");
