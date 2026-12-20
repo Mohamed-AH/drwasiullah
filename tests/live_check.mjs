@@ -56,7 +56,7 @@ check("HEAD works", (await fetch(BASE + "/api/live", { method: "HEAD" })).status
 const b = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium", args: ["--no-sandbox"] });
 const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
 const p = await ctx.newPage(); const errs = [];
-p.on("pageerror", e => errs.push(e.message)); p.on("console", m => m.type() === "error" && !/Failed to load resource|net::|ERR_/.test(m.text()) && errs.push(m.text()));
+p.on("pageerror", e => errs.push(e.message)); p.on("console", m => m.type() === "error" && !/Failed to load resource|net::|ERR_/.test(m.text()) && !m.location().url.endsWith("/rebroadcast/mini.js") && errs.push(m.text()));   // /rebroadcast/mini.js is served outside the repo: the local runtime answers its 404 page, which the browser refuses to run
 await p.goto(BASE + "/");
 await p.waitForSelector("#live-banner .banner");
 const bans = await p.$$eval("#live-banner .banner", l => l.map(x => ({ t: x.textContent, k: x.className, hasImg: !!x.querySelector("img"), x: !!x.querySelector(".b-x"), href: x.querySelector("a")?.getAttribute("href") ?? null })));
