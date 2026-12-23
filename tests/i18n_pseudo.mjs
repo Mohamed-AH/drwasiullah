@@ -46,7 +46,7 @@ const redirB = read(path.join(B, "_redirects"));
 check("_redirects has the flat-section lines for xx too", /^\/xx\/section\/[a-z]+\/ \/xx\/series\//m.test(redirB) && /^\/section\/[a-z]+\/ \/series\//m.test(redirB));
 
 /* internal links on xx pages never leak to the Arabic URLs */
-const ASSET = /^\/(files|og|fonts|js|i18n|data|api)\/|^\/(favicon\.svg|styles\.css|lang-[a-z]+\.css|catalogue\.json|sitemap\.xml|robots\.txt)$/;
+const ASSET = /^\/(files|og|fonts|js|i18n|data|api|icons)\/|^\/(favicon\.svg|favicon\.ico|apple-touch-icon\.png|manifest\.webmanifest|styles\.css|lang-[a-z]+\.css|catalogue\.json|sitemap\.xml|robots\.txt)$/;
 let leaks = [], nlinks = 0;
 for (const f of xxB) {
   const h = read(f).replace(/<a [^>]*\bdata-lang="[^"]*"[^>]*>/g, "<a>");   // the language switcher links to the other languages on purpose

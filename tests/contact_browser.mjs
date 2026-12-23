@@ -40,7 +40,7 @@ for (const [theme, w, h] of [["light", 1280, 800], ["dark", 390, 844]]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce" });
   await ctx.addInitScript(t => localStorage.setItem("theme", t), theme);
   const errs = []; const page = await ctx.newPage();
-  page.on("console", m => { if (m.type() === "error" && !m.text().includes("502")) errs.push(m.text()); });   // the 502 is the failure test on purpose page.on("pageerror", e => errs.push(String(e)));
+  page.on("console", m => { if (m.type() === "error" && !m.text().includes("502") && !m.text().includes("/rebroadcast/mini.js") && !m.location().url.endsWith("/rebroadcast/mini.js")) errs.push(m.text()); });   // /rebroadcast/mini.js is served outside the repo, so this local server has no such file   // the 502 is the failure test on purpose page.on("pageerror", e => errs.push(String(e)));
   const tag = `[${theme} ${w}px]`;
 
   /* the page */
